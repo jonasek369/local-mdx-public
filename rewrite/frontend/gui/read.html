@@ -144,87 +144,41 @@
         });
 
         async function full_load() {
-            if({{ local }} === 1){
-                await fetch("/manga/read-status", {
-                    method: "POST",
-                    body: JSON.stringify({
-                        "cuuid": "{{ cuuid }}",
-                        "read_state": 1
-                    })
-                });
+            await fetch("/manga/read-status", {
+                method: "POST",
+                body: JSON.stringify({
+                    "cuuid": "{{ cuuid }}",
+                    "read_state": 1
+                })
+            });
 
-                const totalPages = {{ pages }};
-                for (let i = 1; i <= totalPages; i++) {
-                    const img = document.createElement("img");
+            const totalPages = {{ pages }};
+            for (let i = 1; i <= totalPages; i++) {
+                const img = document.createElement("img");
 
-                    img.src = `/page-image/{{cuuid}}/${i}`;
-                    img.loading = "lazy";
-                    img.decoding = "auto";
+                img.src = `/page-image/{{cuuid}}/${i}`;
+                img.loading = "lazy";
+                img.decoding = "auto";
 
-                    if (!isLongStrip) {
-                        img.classList.add("hidden");
-                        img.addEventListener("click", handle_click);
-                    } else {
-                        img.addEventListener("click", handleLongStripClick);
-                    }
-
-                    content.appendChild(img);
-
-                    updateProgress();
-                    updateNavButtons();
-
-                    // Hide loader after last page loads
-                    if (i === totalPages) {
-                        loading.style.display = 'none';
-                    }
+                if (!isLongStrip) {
+                    img.classList.add("hidden");
+                    img.addEventListener("click", handle_click);
+                } else {
+                    img.addEventListener("click", handleLongStripClick);
                 }
-                set_page(page)
-                window.scrollTo({ top: 0, behavior: 'instant' });
+
+                content.appendChild(img);
+
+                updateProgress();
+                updateNavButtons();
+
+                // Hide loader after last page loads
+                if (i === totalPages) {
+                    loading.style.display = 'none';
+                }
             }
-            else{
-                let totalPages = 0;
-
-                fetch("https://api.mangadex.org/at-home/server/{{ cuuid }}")
-                    .then(response => response.json())
-                    .then(data => {
-                        // Sort pages by the number before the first "-"
-                        data.chapter.data.sort((a, b) => {
-                            const pageA = parseInt(a.split("-")[0], 10);
-                            const pageB = parseInt(b.split("-")[0], 10);
-                            return pageA - pageB;
-                        });
-
-                        totalPages = data.chapter.data.length;
-
-                        data.chapter.data.forEach((page, i) => {
-                            const img = document.createElement("img");
-
-                            img.src = `${data.baseUrl}/data/${data.chapter.hash}/${page}`;
-                            img.loading = "lazy";
-                            img.decoding = "auto";
-
-                            if (!isLongStrip) {
-                                img.classList.add("hidden");
-                                img.addEventListener("click", handle_click);
-                            } else {
-                                img.addEventListener("click", handleLongStripClick);
-                            }
-
-                            content.appendChild(img);
-
-                            updateProgress();
-                            updateNavButtons();
-
-                            // Hide loader after last page loads
-                            if (i === totalPages - 1) {
-                                loading.style.display = 'none';
-                            }
-                        });
-                    }).then(_ => {
-                        set_page(page)
-                        window.scrollTo({ top: 0, behavior: 'instant' });
-                    });
-            }
+            set_page(page)
+            window.scrollTo({ top: 0, behavior: 'instant' });
         }
 
 

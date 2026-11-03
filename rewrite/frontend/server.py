@@ -311,6 +311,9 @@ def serve_external_manga(chapteruuid, page, from_end):
     if from_end:
         page = chapter.attributes.pages
 
+    if not repository.database.is_chapter_downloaded(chapteruuid):
+        repository.download_chapter(manga_relationship.id, chapteruuid)
+
     return render_template("read.html",
                            cuuid=chapteruuid,
                            pages=chapter.attributes.pages,
@@ -319,7 +322,7 @@ def serve_external_manga(chapteruuid, page, from_end):
                            page=page,
                            page_render=page_render,
                            darktheme=repository.settings.darkTheme,
-                           local=0
+                           local = 1
                            ), 200
 
 @server.route("/read/<chapteruuid>", methods=["GET"], defaults={"page": 1})

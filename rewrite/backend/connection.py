@@ -982,6 +982,58 @@ class MangadexConnection:
 
         return from_json(RecommendationList, query)
 
+
+    def proxy_download_chapter(self, cuuid):
+        hashes = self.proxy_get_hashes(cuuid)
+        print(hashes)
+        pages = asyncio.run(
+            self.download_chapter(hashes["baseUrl"], hashes["chapter"]["hash"], hashes["chapter"]["data"])
+        )
+        return pages
+
+
+
+    async def download_chapter(self, baseurl, _hash, file_names):
+        downloaded_pages = {}
+
+        async def download_page(filename):
+            response = await asyncio.to_thread(
+                self.safe_request,
+                "GET",
+                url=f"{baseurl}/data/{_hash}/{filename}"
+            )
+
+            if response and response.status_code == 200:
+                index = int(''.join(c for c in filename.split("-")[0] if c.isdigit()))
+                self.logger.log(debug, f"Downloaded {filename}")
+                return index, response.content
+            else:
+                self.logger.log(error, f"Error downloading chapter {filename}")
+                return None
+
+        results = await asyncio.gather(
+            *(download_page(filename) for filename in file_names)
+        )
+
+        downloaded_pages = {
+            index: content
+            for result in results
+            if result is not None
+            for index, content in [result]
+        }
+
+        return downloaded_pages
+
+
+    def proxy_get_hashes(self, cuuid):
+        req = self.safe_request("GET", url=f"{self.API}/at-home/server/{cuuid}")
+        query = req.json()
+
+        if query["result"] != "ok":
+            return None
+
+        return query
+
 # simple download to FS
 # def on_download(muuid: MangaIdentifier, cuuid: ChapterIdentifier, downloader: MangaDownloader):
 #     if not os.path.isdir(f"{os.getcwd()}/download/{muuid}"):

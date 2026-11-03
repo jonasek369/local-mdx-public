@@ -38,6 +38,17 @@ class MangaRepository:
         self.settings.logger.log(debug, f"Saved {len(batch)} pages")
         del downloader.finished[muuid][cuuid]
 
+    def store_downloaded_pages_from_external(self, muuid: MangaIdentifier, cuuid: ChapterAttributes, pages: dict):
+        chapter = self.database.get_chapter_attribute(cuuid)
+        if not chapter:
+            chapter_list = self.connection.get_chapter_list(muuid)
+            self.database.set_chapter_attributes(muuid, chapter_list.data)
+        batch = []
+        for page, content in pages.items():
+            batch.append((page, content, cuuid))
+        self.database.set_chapter_pages(batch)
+        self.settings.logger.log(debug, f"Saved {len(batch)} pages")
+
     def get_manga_attributes(self, identifier: MangaIdentifier, local_only: bool = False) -> Optional[MangaAttributes]:
         if not local_only:
             manga = self.connection.get_manga_from_muuid(identifier)
@@ -328,3 +339,7 @@ class MangaRepository:
 
     def get_latest_updated_chapters(self) -> Optional[ChapterList]:
         return self.connection.get_latest_updated_chapters()
+
+    def download_chapter(self, muuid, chapteruuid):
+        pages = self.connection.proxy_download_chapter(chapteruuid)
+        self.store_downloaded_pages_from_external(muuid, chapteruuid, pages)
