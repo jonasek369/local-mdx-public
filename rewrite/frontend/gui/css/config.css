@@ -1,40 +1,21 @@
 /* config.html — page-specific styles. Shared reset, theme variables and body defaults live in base.css. */
 
-body {
-    margin: 0;
-    color: var(--md-text);
-}
-
 .main-content {
-    max-width: 800px;
+    max-width: 720px;
     margin: 0 auto;
-    padding: 32px 24px;
-}
-
-.section-title {
-    font-size: 24px;
-    font-weight: 700;
-    color: var(--md-text);
-    margin-bottom: 24px;
+    padding: 28px 24px 48px;
 }
 
 .config-card {
     background-color: var(--md-surface);
     border: 1px solid var(--md-border);
-    border-radius: 6px;
-    padding: 24px;
+    border-radius: var(--md-radius);
+    padding: 4px 24px 24px;
 }
 
 .form-group {
-    margin-bottom: 20px;
-    padding-bottom: 20px;
+    padding: 20px 0;
     border-bottom: 1px solid var(--md-border);
-}
-
-.form-group:last-child {
-    margin-bottom: 0;
-    padding-bottom: 0;
-    border-bottom: none;
 }
 
 .form-label {
@@ -42,120 +23,89 @@ body {
     font-size: 14px;
     font-weight: 600;
     color: var(--md-text);
-    margin-bottom: 8px;
+    margin-bottom: 2px;
 }
 
 .form-description {
     display: block;
-    font-size: 12px;
+    font-size: 13px;
     color: var(--md-text-secondary);
     margin-bottom: 12px;
 }
 
 input[type="checkbox"] {
-    width: 18px;
-    height: 18px;
+    width: 16px;
+    height: 16px;
     cursor: pointer;
     accent-color: var(--md-accent);
 }
 
-input[type="number"] {
-    width: 100%;
-    max-width: 200px;
-    padding: 10px 12px;
+input[type="number"],
+.input-row input[type="text"] {
+    padding: 8px 10px;
     background-color: var(--md-bg);
     border: 1px solid var(--md-border);
-    border-radius: 4px;
+    border-radius: var(--md-radius-sm);
     color: var(--md-text);
     font-size: 14px;
-    transition: border-color 0.2s;
+    transition: border-color 0.15s;
 }
 
-input[type="number"]:focus {
+input[type="number"] {
+    width: 100%;
+    max-width: 120px;
+}
+
+input[type="number"]:focus,
+.input-row input[type="text"]:focus {
     outline: none;
-    border-color: var(--md-accent);
+    border-color: var(--md-border-strong);
 }
 
 .checkbox-wrapper {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
+}
+
+.checkbox-label {
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.input-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.input-row input[type="text"] {
+    flex: 1;
+    min-width: 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px;
 }
 
 .button-group {
     display: flex;
-    gap: 12px;
-    margin-top: 24px;
+    gap: 8px;
     padding-top: 24px;
-}
-
-.button {
-    background-color: var(--md-accent);
-    color: white;
-    padding: 10px 20px;
-    border-radius: 4px;
-    font-weight: 500;
-    font-size: 14px;
-    border: none;
-    cursor: pointer;
-    transition: background-color 0.2s;
-}
-
-.button:hover {
-    background-color: var(--md-accent-hover);
-}
-
-.button-secondary {
-    background-color: transparent;
-    color: var(--md-text);
-    border: 1px solid var(--md-border);
-}
-
-.button-secondary:hover {
-    background-color: var(--md-surface-hover);
 }
 
 @media (max-width: 768px) {
     .main-content {
-        padding: 20px 16px;
-    }
-
-    .section-title {
-        font-size: 20px;
+        padding: 16px 16px 32px;
     }
 
     .config-card {
-        padding: 16px;
+        padding: 4px 16px 16px;
     }
 
     .button-group {
         flex-direction: column;
     }
 
-    .button-group button {
-        width: 100%;
+    .button-group .button {
+        justify-content: center;
     }
-}
-
-/* Helpers that replace former inline style attributes */
-.checkbox-label {
-    margin: 0;
-    font-weight: normal;
-    cursor: pointer;
-}
-
-.input-row {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-}
-
-.input-row input[type="text"] {
-    flex: 1;
-    padding: 10px 12px;
-    background-color: var(--md-bg);
-    border: 1px solid var(--md-border);
-    border-radius: 4px;
-    color: var(--md-text);
-    font-size: 14px;
 }

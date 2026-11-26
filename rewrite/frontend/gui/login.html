@@ -5,38 +5,38 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<title>LMDX - Login</title>
 	<link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
-	<link rel="stylesheet" href="{{ url_for('static', filename='css/login.css') }}">
+	<link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
+	<script src="{{ url_for('static', filename='js/common.js') }}"></script>
 </head>
 <body>
     <div class="container">
-        <h2>Login</h2>
-        <form onsubmit="handle_login(); return false;">
+        <h2>LMDX</h2>
+        <p class="form-intro">This server is password protected.</p>
+        <form id="login-form">
             <label for="password">Password</label>
-            <input type="password" id="password" name="password" required autofocus>
+            <input type="password" id="password" name="password" autocomplete="current-password" required autofocus>
 
             <input type="submit" value="Login">
         </form>
 	</div>
 
 <script>
-    function handle_login() {
-        const password = document.getElementById("password").value;
+    const form = document.getElementById("login-form");
+    const passwordInput = document.getElementById("password");
+    const submitButton = form.querySelector('input[type="submit"]');
 
-        fetch('/login/check', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ password: password })
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.status === 'ok') {
-                window.location.href = '/';
-            } else {
-                alert('Login failed. Please check your password.');
-            }
-        })
-        .catch(() => alert('An error occurred during login.'));
-    }
+    form.addEventListener("submit", async event => {
+        event.preventDefault();
+        submitButton.disabled = true;
+        try {
+            await postJson("/login/check", {password: passwordInput.value});
+            window.location.href = "/";
+        } catch (error) {
+            alert("Login failed. Please check your password.");
+            passwordInput.select();
+            submitButton.disabled = false;
+        }
+    });
 </script>
 </body>
 </html>

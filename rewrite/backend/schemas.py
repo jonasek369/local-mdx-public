@@ -137,6 +137,16 @@ class Tag:
 
 
 @dataclass
+class TagList:
+    result: str
+    response: str
+    data: List[Tag]
+    limit: int
+    offset: int
+    total: int
+
+
+@dataclass
 class ChapterAttributes:
     title: Optional[str]
     volume: Optional[str]

@@ -9,32 +9,18 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/nav.css') }}">
 </head>
 <body>
+<script src="{{ url_for('static', filename='js/common.js') }}"></script>
 <script src="{{ url_for('static', filename='js/login.js') }}"></script>
 
 <div class="navbar">
-    <div class="nav-left">
-        <div class="logo" onClick="window.location.href='/'">LMDX</div>
-        <button onClick="window.location.href ='/downloader/manager';" class="button button-secondary">Download
-            Manager
-        </button>
-        <button onClick="window.location.href ='/library';" class="button button-secondary">Library</button>
-        <button onClick="window.location.href ='/updates';" class="button button-secondary">Updates</button>
-    </div>
+    {% include "partials/nav-links.html" %}
 
     <div class="nav-middle">
 
     </div>
 
     <div class="nav-right">
-        {% block content %}
-            {% if login == 1 %}
-                <button id="login-button" class="button button-secondary">{{ name }}</button>
-            {% else %}
-                <button id="login-button" onClick="window.location.href = '/auth'"
-                        class="button button-secondary">Login
-                </button>
-            {% endif %}
-        {% endblock content %}
+        {% include "partials/login-button.html" %}
     </div>
 </div>
 <div class="header">
@@ -45,11 +31,11 @@
 			<h1 class="manga-name">{{ name }}</h1>
 			<p class="manga-description">{{ description }}</p>
 			<div class="action-buttons">
-				<button type="button" onclick="push_job()" class="button button-success">
-					⬇ Download Manga
+				<button type="button" id="download-button" onclick="push_job()" class="button button-primary">
+					<svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#download"></use></svg><span>Download Manga</span>
 				</button>
-				<button type="button" onclick="showDeleteWarning()" class="button button-danger">
-					🗑 Delete from Database
+				<button type="button" onclick="showDeleteWarning()" class="button button-ghost">
+					<svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#trash"></use></svg><span>Delete from Database</span>
 				</button>
 			</div>
 		</div>
@@ -58,9 +44,9 @@
 
 <div class="main-content">
 	<div class="section-header">
-		<div class="section-title">Recommendations</div>
-		<button class="toggle-section-button" onclick="toggleRecommendations()">
-			<span class="toggle-icon" id="recommendations-toggle">▼</span>
+		<h2 class="section-title">Recommendations</h2>
+		<button class="toggle-section-button" onclick="toggleRecommendations()" title="Show / hide recommendations">
+			<span class="toggle-icon" id="recommendations-toggle"><svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#chevron-down"></use></svg></span>
 		</button>
 	</div>
 	<div class="collapsible-section" id="recommendations-section">
@@ -72,17 +58,16 @@
 		<h2 class="section-title">Chapters</h2>
 
 		<div class="section-actions">
-			<button class="sort-button" id="read-status" onclick="set_read_status_for_all()">
-				Mark all as read
+			<button class="sort-button" id="read-status" onclick="toggleReadAll()">
+				<svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#eye-off"></use></svg><span>Mark all as read</span>
 			</button>
-			<button class="sort-button" id="order" onclick="reverse_div()">
-				↓ Descending
+			<button class="sort-button" id="order" onclick="toggleOrder()">
+				<svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#sort"></use></svg><span>Descending</span>
 			</button>
 		</div>
 	</div>
 	<div id="content" class="chapters-list">
 		<div class="empty-state">
-			<div class="empty-state-icon">📚</div>
 			<p>Loading chapters...</p>
 		</div>
 	</div>
@@ -90,340 +75,421 @@
 
 <div class="warning-modal" id="warningModal">
 	<div class="warning-content">
-		<div class="warning-icon">⚠️</div>
+		<div class="warning-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#trash"></use></svg></div>
 		<h3 class="warning-title">Delete Manga</h3>
 		<p class="warning-text">Are you sure you want to delete this manga from the database? This action cannot be
 			undone.</p>
 		<div class="warning-buttons">
-			<button class="button button-danger" onclick="confirmDelete()">Delete</button>
 			<button class="sort-button" onclick="hideDeleteWarning()">Cancel</button>
+			<button class="button button-danger" onclick="confirmDelete()">Delete</button>
 		</div>
 	</div>
 </div>
 
+<div class="warning-modal" id="downloadModal" role="dialog" aria-modal="true" aria-labelledby="download-modal-title">
+	<div class="warning-content">
+		<div class="warning-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#download"></use></svg></div>
+		<h3 class="warning-title" id="download-modal-title">Downloading chapter</h3>
+		<p class="warning-text" id="download-modal-chapter"></p>
+		<div class="download-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="download-modal-bar">
+			<div class="download-progress-fill" id="download-modal-fill"></div>
+		</div>
+		<p class="warning-text" id="download-modal-status"></p>
+	</div>
+</div>
+
 <script>
-    const svg_eye = `<svg data-v-9ba4cb7e="" data-v-49be02db="" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="feather feather-eye icon small text-icon-contrast text-undefined flex-shrink-0 cursor-pointer readMarker" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8"></path><circle cx="12" cy="12" r="3"></circle></svg>`
-    const svg_crossed_eye = `<svg data-v-9ba4cb7e="" data-v-49be02db="" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24" class="icon small text-icon-contrast text-undefined flex-shrink-0 cursor-pointer readMarker opacity-40"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.9 4.24A9 9 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3.001 3.001 0 0 1-5.194-2.098A3 3 0 0 1 9.88 9.88m8.06 8.06A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94zM1 1l22 22"></path></svg>`
+    const MUUID = "{{ muuid }}";
 
-	const section = document.getElementById('recommendations-list');
+    const chapterList = document.getElementById("content");
+    const recommendationList = document.getElementById("recommendations-list");
+    const downloadButton = document.getElementById("download-button");
+    const readAllButton = document.getElementById("read-status");
+    const orderButton = document.getElementById("order");
 
-    let all_unread = true
-    let cuuid = null
+    // chapters as returned by /info (newest first)
+    let chapters = [];
+    let descending = true;
+    // groups of chapter versions the user opened, kept open when the list is re-rendered
+    const expandedGroups = new Set();
 
-    function push_job() {
-        fetch("/downloader/push-job", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-                id: "{{muuid}}"
-            })
-        }).then((res) => {
-            setTimeout(() => {
-                check_queue()
-            }, 200)
-        })
+    // ---------- download / delete ----------
+
+    async function push_job() {
+        try {
+            await postJson("/downloader/push-job", {id: MUUID});
+        } catch (error) {
+            alert("Could not add manga to download queue: " + error.message);
+        }
+        check_queue();
+    }
+
+    async function check_queue() {
+        let contains = false;
+        try {
+            contains = (await postJson("/downloader/contains", {id: MUUID})).data.contains;
+        } catch (error) {
+            console.error("Could not check download queue", error);
+        }
+        if (contains) {
+            setButtonLabel(downloadButton, "Already in queue");
+            downloadButton.onclick = () => window.location.href = "/downloader/manager";
+        } else {
+            setButtonLabel(downloadButton, "Download Manga");
+            downloadButton.onclick = push_job;
+        }
     }
 
     function showDeleteWarning() {
-        document.getElementById('warningModal').classList.add('active');
+        document.getElementById("warningModal").classList.add("active");
     }
 
     function hideDeleteWarning() {
-        document.getElementById('warningModal').classList.remove('active');
+        document.getElementById("warningModal").classList.remove("active");
     }
 
-    function confirmDelete() {
-        fetch("/manga/delete/{{muuid}}").then(resp => {
+    async function confirmDelete() {
+        try {
+            await requestJson(`/manga/delete/${MUUID}`);
             window.location.reload();
-        })
+        } catch (error) {
+            hideDeleteWarning();
+            alert("Could not delete manga: " + error.message);
+        }
     }
 
-    function navigateToChapter(chapterId, local) {
-        window.location.href = "/read/" + chapterId + "?local=" + (local ? 1 : 0);
+    document.getElementById("warningModal").addEventListener("click", function (event) {
+        if (event.target === this) hideDeleteWarning();
+    });
+
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape") hideDeleteWarning();
+    });
+
+    // ---------- chapters ----------
+
+    function chapterLabel(chapter) {
+        const parts = [];
+        if (chapter.volume) parts.push("Volume " + chapter.volume);
+        if (chapter.chapter) parts.push("Chapter " + chapter.chapter);
+        return parts.join(" ") || "Oneshot";
     }
 
-    function toggleChapterGroup(groupKey) {
-        const versionsDiv = document.getElementById(`versions-${groupKey}`);
-        const expandIcon = document.getElementById(`expand-${groupKey}`);
-
-        versionsDiv.classList.toggle('expanded');
-        expandIcon.classList.toggle('expanded');
+    // Buttons keep their icon, only the <span> label changes
+    function setButtonLabel(button, text) {
+        button.querySelector("span").textContent = text;
     }
 
-    function groupChapters(chapters) {
-        const grouped = {};
+    function metaLink(iconName, text, href) {
+        const item = el("div", "meta-item");
+        item.appendChild(icon(iconName, "meta-icon"));
+        if (href) {
+            const link = el("a", "meta-link", text);
+            link.href = href;
+            // the whole row opens the chapter, the link should not
+            link.onclick = event => event.stopPropagation();
+            item.appendChild(link);
+        } else {
+            item.appendChild(el("span", "meta-link", text));
+        }
+        return item;
+    }
 
-        chapters.forEach(chapter => {
-            const key = `v${chapter.volume}-c${chapter.chapter}`;
-            if (!grouped[key]) {
-                grouped[key] = [];
+    function setReadIcon(container, read) {
+        container.replaceChildren(icon(read ? "eye-off" : "eye"));
+        container.dataset.read = String(read);
+        container.title = read ? "Mark as not read" : "Mark as read";
+        container.closest(".chapter-item")?.classList.toggle("read", read);
+    }
+
+    async function setChapterRead(chapter, readIcon, read) {
+        chapter.read_status = read;
+        setReadIcon(readIcon, read);
+        updateReadAllButton();
+        try {
+            await postJson("/manga/read-status", {cuuid: chapter.identifier, muuid: MUUID, read_state: read});
+        } catch (error) {
+            console.error("Could not change read status", error);
+            chapter.read_status = !read;
+            setReadIcon(readIcon, !read);
+            updateReadAllButton();
+        }
+    }
+
+    const downloadModal = document.getElementById("downloadModal");
+    const downloadModalTitle = document.getElementById("download-modal-title");
+    const downloadModalChapter = document.getElementById("download-modal-chapter");
+    const downloadModalBar = document.getElementById("download-modal-bar");
+    const downloadModalFill = document.getElementById("download-modal-fill");
+    const downloadModalStatus = document.getElementById("download-modal-status");
+
+    function closeDownloadModal() {
+        downloadModal.classList.remove("active");
+    }
+
+    // data is the raw SSE payload: a JSON object like
+    // {"state": "DOWNLOADING", "cuuid": "...", "progress": [done, total]}
+    // or None / null, which closes the modal
+    function update_modal(data) {
+        let state = null;
+        if (data && data !== "None" && data !== "null") {
+            try {
+                state = JSON.parse(data);
+            } catch (error) {
+                console.error("Could not parse reader stream message", data, error);
             }
-            grouped[key].push(chapter);
-        });
+        }
 
-        return grouped;
+        if (!state) {
+            closeDownloadModal();
+            return;
+        }
+
+        // only show downloads of chapters that belong to this manga
+        const chapter = chapters.find(c => c.identifier === state.cuuid);
+        if (!chapter) {
+            closeDownloadModal();
+            return;
+        }
+
+        const [done, total] = Array.isArray(state.progress) ? state.progress : [0, 0];
+        const percent = total > 0 ? Math.min(100, Math.round(done / total * 100)) : 0;
+        const stateText = String(state.state || "").toLowerCase();
+
+        downloadModalTitle.textContent = stateText
+            ? stateText.charAt(0).toUpperCase() + stateText.slice(1) + " chapter"
+            : "Downloading chapter";
+        downloadModalChapter.textContent = chapterLabel(chapter) + (chapter.title ? " - " + chapter.title : "");
+        downloadModalFill.style.width = percent + "%";
+        downloadModalBar.setAttribute("aria-valuenow", String(percent));
+        downloadModalStatus.textContent = total > 0 ? `Page ${done} of ${total} (${percent}%)` : "Preparing…";
+
+        downloadModal.classList.add("active");
+    }
+
+    const modal_stream = new EventSource("/reader/stream");
+
+    modal_stream.onmessage = event => update_modal(event.data);
+
+    function wait_for_chapter_download(chapter) {
+        const url = `/read/${chapter.identifier}`;
+
+        if (chapter.local) {
+            window.location.href = url;
+            return;
+        }
+
+
+        const interval = setInterval(async () => {
+            try {
+                const response = await requestJson(
+                    `/reader/can-read/${chapter.identifier}`
+                );
+
+                if (response.response) {
+                    clearInterval(interval);
+                    window.location.href = url;
+                }
+            } catch (error) {
+                console.error("Failed to check chapter availability:", error);
+            }
+        }, 500);
+
+        requestJson(`/reader/request-read/${chapter.identifier}`)
     }
 
     function createChapterItem(chapter, isGrouped = false) {
-        const local = chapter.local;
+        const item = el("div", "chapter-item" + (isGrouped ? " grouped" : "") + (chapter.read_status ? " read" : ""));
+        item.onclick = () => wait_for_chapter_download(chapter);
 
-        const chapterDiv = document.createElement("div");
-        chapterDiv.className = "chapter-item" + (isGrouped ? " grouped" : "");
-        chapterDiv.onclick = function () {
-            navigateToChapter(chapter.identifier, local);
+        const main = el("div", "chapter-main");
+
+        const readIcon = el("div", "chapter-viewed-status");
+        setReadIcon(readIcon, chapter.read_status);
+        readIcon.onclick = event => {
+            event.stopPropagation();
+            setChapterRead(chapter, readIcon, readIcon.dataset.read !== "true");
         };
 
-        let titleText = "Volume " + chapter.volume + " Chapter " + chapter.chapter;
-        if (chapter.title) {
-            titleText += " - " + chapter.title;
+        const titleText = chapterLabel(chapter) + (chapter.title ? " - " + chapter.title : "");
+
+        const meta = el("div", "chapter-meta");
+        if (!chapter.local) {
+            const cloud = el("div", "meta-item cloud-status");
+            cloud.append(icon("cloud", "meta-icon"), el("span", "tooltip", "Not downloaded yet"));
+            meta.append(cloud, el("div", "meta-divider"));
         }
+        const user = chapter.user || {};
+        const group = chapter.scanlation_group || {};
+        meta.append(
+            metaLink("user", user.username || "Unknown User", user.id && `https://mangadex.org/user/${user.id}`),
+            el("div", "meta-divider"),
+            metaLink("users", group.name || "Unknown Group", group.id && `https://mangadex.org/group/${group.id}`)
+        );
 
-        const user = chapter.user?.username || "Unknown User";
-        const user_id = chapter.user?.id;
-        const scanlationGroup = chapter.scanlation_group?.name || "Unknown Group";
-        const group_id = chapter.scanlation_group?.id;
-        const read_status = chapter.read_status;
-
-        if (read_status) {
-            all_unread = false
-        }
-
-        chapterDiv.innerHTML = `
-            <div class="chapter-main">
-                <div class="chapter-viewed-status">${read_status ? svg_crossed_eye : svg_eye}</div>
-                <div class="chapter-title">${titleText}</div>
-                <div class="chapter-meta">
-                    ${!local ? `
-                        <div class="meta-item cloud-status">
-                            <span class="meta-icon">🌐</span>
-                            <span class="tooltip">This chapter is not locally stored in database</span>
-                        </div>
-                        <div class="meta-divider"></div>
-                    ` : ''}
-
-                    <div class="meta-item">
-                        <span class="meta-icon">👤</span>
-                        <a href="https://mangadex.org/user/${user_id}" class="meta-link">${user}</a>
-                    </div>
-
-                    <div class="meta-divider"></div>
-
-                    <div class="meta-item">
-                        <span class="meta-icon">👥</span>
-                        <a href="https://mangadex.org/group/${group_id}" class="meta-link">${scanlationGroup}</a>
-                    </div>
-                </div>
-            </div>
-        `;
-
-        const statusIcon = chapterDiv.querySelector('.chapter-viewed-status');
-        statusIcon.dataset.read = read_status ? "true" : "false";
-
-        statusIcon.addEventListener('click', (event) => {
-            const isRead = statusIcon.dataset.read === "true";
-            statusIcon.dataset.read = (!isRead).toString();
-            statusIcon.innerHTML = !isRead ? svg_crossed_eye : svg_eye;
-
-            fetch("/manga/read-status", {
-                method: "POST",
-                body: JSON.stringify({
-                    "cuuid": chapter.identifier,
-                    "read_state": !isRead
-                })
-            });
-
-            event.stopPropagation();
-        });
-
-        return chapterDiv;
+        main.append(readIcon, el("div", "chapter-title", titleText), meta);
+        item.appendChild(main);
+        return item;
     }
 
+    function createChapterGroup(key, versions) {
+        const groupDiv = el("div", "chapter-group");
 
-    function load_manga_info(reload_recommendation){
-        fetch("/manga/{{muuid}}/info").then(response => response.json()).then(data => {
-        const contdiv = document.getElementById("content");
+        const versionsDiv = el("div", "chapter-versions");
+        versions.forEach(chapter => versionsDiv.appendChild(createChapterItem(chapter, true)));
 
-        while (contdiv.firstChild) {
-            contdiv.removeChild(contdiv.firstChild);
-        }
+        const expandIcon = el("span", "expand-icon");
+        expandIcon.appendChild(icon("chevron-down"));
+        const setExpanded = expanded => {
+            versionsDiv.classList.toggle("expanded", expanded);
+            expandIcon.classList.toggle("expanded", expanded);
+        };
+        setExpanded(expandedGroups.has(key));
 
-        if (data.length === 0) {
-            const emptyState = document.createElement("div");
-            emptyState.className = "empty-state";
-            emptyState.innerHTML = `
-                <div class="empty-state-icon">📖</div>
-                <p>No chapters available</p>
-            `;
-            contdiv.appendChild(emptyState);
-			get_recommendation();
+        const headerLeft = el("div", "chapter-header-left");
+        headerLeft.append(el("div", "chapter-title", chapterLabel(versions[0])), el("span", "chapter-count", versions.length));
+
+        const header = el("div", "chapter-header");
+        header.append(headerLeft, expandIcon);
+        header.onclick = () => {
+            expandedGroups.has(key) ? expandedGroups.delete(key) : expandedGroups.add(key);
+            setExpanded(expandedGroups.has(key));
+        };
+
+        groupDiv.append(header, versionsDiv);
+        return groupDiv;
+    }
+
+    function showChaptersMessage(iconName, text) {
+        const emptyState = el("div", "empty-state");
+        emptyState.append(icon(iconName, "icon-lg"), el("p", "", text));
+        chapterList.replaceChildren(emptyState);
+    }
+
+    function updateReadAllButton() {
+        const anyRead = chapters.some(chapter => chapter.read_status);
+        setButtonLabel(readAllButton, anyRead ? "Mark all as not read" : "Mark all as read");
+    }
+
+    function renderChapters() {
+        updateReadAllButton();
+        setButtonLabel(orderButton, descending ? "Descending" : "Ascending");
+
+        if (chapters.length === 0) {
+            showChaptersMessage("book-open", "No chapters available");
             return;
         }
 
-        const grouped = groupChapters(data);
-
-        Object.entries(grouped).forEach(([key, chapters]) => {
-            cuuid = chapters[0].identifier
-            if (chapters.length === 1) {
-                contdiv.appendChild(createChapterItem(chapters[0]));
-            } else {
-                const groupDiv = document.createElement("div");
-                groupDiv.className = "chapter-group";
-
-                const firstChapter = chapters[0];
-                let titleText = "Volume " + firstChapter.volume + " Chapter " + firstChapter.chapter;
-
-                const headerDiv = document.createElement("div");
-                headerDiv.className = "chapter-header";
-                headerDiv.onclick = function () {
-                    toggleChapterGroup(key);
-                };
-
-                headerDiv.innerHTML = `
-                    <div class="chapter-header-left">
-                        <div class="chapter-title">${titleText}</div>
-                        <span class="chapter-count">${chapters.length}</span>
-                    </div>
-                    <span class="expand-icon" id="expand-${key}">▼</span>
-                `;
-
-                const versionsDiv = document.createElement("div");
-                versionsDiv.className = "chapter-versions";
-                versionsDiv.id = `versions-${key}`;
-
-                chapters.forEach(chapter => {
-                    versionsDiv.appendChild(createChapterItem(chapter, true));
-                });
-
-                groupDiv.appendChild(headerDiv);
-                groupDiv.appendChild(versionsDiv);
-                contdiv.appendChild(groupDiv);
-
-                if (!all_unread) {
-                    const read_status_button = document.getElementById("read-status")
-                    read_status_button.innerText = "Mark all as not read"
-                    read_status_button.onclick = set_unread_status_for_all
-                }
-            }
-        });
-
-        check_queue();
-        if(reload_recommendation){
-		    get_recommendation();
+        // versions of the same chapter (different groups) are shown together
+        const grouped = new Map();
+        for (const chapter of chapters) {
+            const key = `v${chapter.volume}-c${chapter.chapter}`;
+            if (!grouped.has(key)) grouped.set(key, []);
+            grouped.get(key).push(chapter);
         }
-    });
+
+        const items = [...grouped].map(([key, versions]) =>
+            versions.length === 1 ? createChapterItem(versions[0]) : createChapterGroup(key, versions)
+        );
+        if (!descending) items.reverse();
+        chapterList.replaceChildren(...items);
     }
 
-
-    function check_queue() {
-        fetch("/downloader/contains", {
-            method: "POST",
-            body: JSON.stringify({"id": "{{muuid}}"})
-        }).then(response => response.json()).then(data => {
-            if (data.status !== "success") {
-                return;
-            }
-            if (data.data.contains) {
-                const btn = document.getElementsByClassName("button-success")[0];
-                btn.innerHTML = "⬇ Manga already in queue";
-                btn.onclick = function () {
-                    window.location.href = "/downloader/manager";
-                }
-            }
-        })
-    }
-
-    function reverse_div() {
-        const orderButton = document.getElementById("order");
-        const contdiv = document.getElementById("content");
-        const items = Array.from(contdiv.children);
-        if (items.length === 0) {
+    async function loadChapters() {
+        try {
+            chapters = await requestJson(`/manga/${MUUID}/info`);
+        } catch (error) {
+            console.error("Could not load chapters", error);
+            if (chapters.length === 0) showChaptersMessage("alert", "Could not load chapters");
             return;
         }
+        renderChapters();
+    }
 
+    function toggleOrder() {
+        descending = !descending;
+        renderChapters();
+    }
 
-        items.reverse();
-        items.forEach(item => contdiv.appendChild(item));
-
-        if (orderButton.innerText.includes("Descending")) {
-            orderButton.innerHTML = "↑ Ascending";
-        } else {
-            orderButton.innerHTML = "↓ Descending";
+    async function toggleReadAll() {
+        if (chapters.length === 0) return;
+        const read = !chapters.some(chapter => chapter.read_status);
+        readAllButton.disabled = true;
+        try {
+            await postJson("/manga/read-status?all=1", {cuuid: chapters[0].identifier, muuid: MUUID, read_state: read});
+            await loadChapters();
+        } catch (error) {
+            alert("Could not change read status: " + error.message);
+        } finally {
+            readAllButton.disabled = false;
         }
     }
 
-    function set_read_status_for_all() {
-        if (!cuuid) {
-            return;
-        }
-        fetch("/manga/read-status?all=1", {
-            method: "POST",
-            body: JSON.stringify({
-                "cuuid": cuuid,
-                "read_state": 1
-            })
-        });
-        location.reload()
-    }
-
-    function set_unread_status_for_all() {
-        if (!cuuid) {
-            return;
-        }
-        fetch("/manga/read-status?all=1", {
-            method: "POST",
-            body: JSON.stringify({
-                "cuuid": cuuid,
-                "read_state": 0
-            })
-        });
-        location.reload()
-    }
+    // ---------- recommendations ----------
 
     function toggleRecommendations() {
-        const section = document.getElementById('recommendations-section');
-        const toggleIcon = document.getElementById('recommendations-toggle');
-
-        section.classList.toggle('collapsed');
-        toggleIcon.classList.toggle('collapsed');
+        document.getElementById("recommendations-section").classList.toggle("collapsed");
+        document.getElementById("recommendations-toggle").classList.toggle("collapsed");
     }
 
-	async function get_recommendation() {
-		section.innerHTML = "";
-
-	    const response = await fetch("/api/manga/{{ muuid }}/recommendation");
-	    const data = await response.json();
-
-		for(let key in data){
-            section.innerHTML += `
-	            <div class="recommendations-item">
-	                <img src="/api/manga/cover/${key}" loading="lazy" onclick="window.location.href = '/manga/${key}'">
-	                <span class="subtitle">${data[key]}</span>
-	            </div>
-	        `;
-		}
-	}
-
-    document.getElementById('warningModal').addEventListener('click', function (event) {
-        if (event.target === this) {
-            hideDeleteWarning();
-        }
-    });
-
-    const source = new EventSource("/downloader/stream");
-
-    source.onmessage = (event) => {
-	    const data = JSON.parse(event.data);
-        if(data.currently_working_on === null){
+    async function loadRecommendations() {
+        let recommendations;
+        try {
+            recommendations = await requestJson(`/api/manga/${MUUID}/recommendation`);
+        } catch (error) {
+            console.error("Could not load recommendations", error);
+            recommendationList.replaceChildren(el("span", "subtitle", "Could not load recommendations"));
             return;
         }
-	    if(data.currently_working_on.id === "{{ muuid }}") {
-            load_manga_info(false);
-        }
-	}
 
-    load_manga_info(true);
+        const items = Object.entries(recommendations).map(([muuid, mangaTitle]) => {
+            const item = el("div", "recommendations-item");
+            const img = el("img");
+            img.src = coverUrl(muuid);
+            img.alt = mangaTitle;
+            img.loading = "lazy";
+            img.onclick = () => window.location.href = "/manga/" + muuid;
+            item.append(img, el("span", "subtitle", mangaTitle));
+            return item;
+        });
+        recommendationList.replaceChildren(...(items.length ? items : [el("span", "subtitle", "No recommendations")]));
+    }
+
+    // ---------- live download progress ----------
+
+    // Reloading the chapters asks MangaDex for the whole feed, so it is done at most once per interval
+    const RELOAD_INTERVAL = 5000;
+    let downloadingThis = false;
+    let reloadTimer = null;
+
+    function scheduleReload() {
+        if (reloadTimer === null) {
+            reloadTimer = setTimeout(() => {
+                reloadTimer = null;
+                loadChapters();
+            }, RELOAD_INTERVAL);
+        }
+    }
+
+    const source = new EventSource("/downloader/stream");
+    source.onmessage = event => {
+        const data = JSON.parse(event.data);
+        const isThis = data.currently_working_on?.id === MUUID;
+        if (isThis) {
+            scheduleReload();
+        } else if (downloadingThis) {
+            // download of this manga just finished
+            clearTimeout(reloadTimer);
+            reloadTimer = null;
+            loadChapters();
+            check_queue();
+        }
+        downloadingThis = isThis;
+    };
+
+    loadChapters();
+    check_queue();
+    loadRecommendations();
 </script>
 </body>
 </html>

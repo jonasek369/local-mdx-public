@@ -9,39 +9,29 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/nav.css') }}">
 </head>
 <body>
+<script src="{{ url_for('static', filename='js/common.js') }}"></script>
 <script src="{{ url_for('static', filename='js/login.js') }}"></script>
 
 <div class="navbar">
-    <div class="nav-left">
-        <div class="logo" onClick="window.location.href='/'">LMDX</div>
-        <button onClick="window.location.href ='/downloader/manager';" class="button button-secondary">Download
-            Manager
-        </button>
-        <button onClick="window.location.href ='/library';" class="button button-secondary">Library</button>
-        <button onClick="window.location.href ='/updates';" class="button button-secondary">Updates</button>
-    </div>
+    {% include "partials/nav-links.html" %}
 
     <div class="nav-middle">
         <h1 class="page-title">My Library</h1>
-        <span class="library-count" id="library-count">0 manga</span>
     </div>
 
     <div class="nav-right">
-        <button class="button button-secondary active" id="grid-view" onclick="setView('grid')">Grid</button>
-        <button class="button button-secondary" id="compact-view" onclick="setView('compact')">Compact</button>
-        {% block content %}
-            {% if login == 1 %}
-                <button id="login-button" class="button button-secondary">{{ name }}</button>
-            {% else %}
-                <button id="login-button" onClick="window.location.href = '/auth'"
-                        class="button button-secondary">Login
-                </button>
-            {% endif %}
-        {% endblock content %}
+        {% include "partials/login-button.html" %}
     </div>
 </div>
 
 <div class="main-content">
+    <div class="toolbar">
+        <span class="library-count" id="library-count"></span>
+        <div class="view-toggle">
+            <button class="button button-secondary active" id="grid-view" onclick="setView('grid')"><svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#grid"></use></svg>Grid</button>
+            <button class="button button-secondary" id="compact-view" onclick="setView('compact')"><svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#rows"></use></svg>Compact</button>
+        </div>
+    </div>
     <div id="content" class="library-grid">
         <div class="loading-state">
             <div class="loading-spinner"></div>
@@ -50,132 +40,71 @@
 </div>
 
 <script>
-    window.token = '{{ token }}';
-    let currentView = 'grid';
+    const content = document.getElementById("content");
+    const countElem = document.getElementById("library-count");
+    const viewButtons = {grid: document.getElementById("grid-view"), compact: document.getElementById("compact-view")};
 
     function setView(view) {
-        currentView = view;
-        const grid = document.getElementById('content');
-        const gridBtn = document.getElementById('grid-view');
-        const compactBtn = document.getElementById('compact-view');
-
-        if (view === 'grid') {
-            grid.classList.remove('compact');
-            gridBtn.classList.add('active');
-            compactBtn.classList.remove('active');
-        } else {
-            grid.classList.add('compact');
-            compactBtn.classList.add('active');
-            gridBtn.classList.remove('active');
+        content.classList.toggle("compact", view === "compact");
+        for (const [name, button] of Object.entries(viewButtons)) {
+            button.classList.toggle("active", name === view);
         }
-
-        // Save preference
-        localStorage.setItem('libraryView', view);
+        storageSet("libraryView", view);
     }
 
-    function set_library(data) {
-        const elem = document.getElementById("content");
-        const countElem = document.getElementById("library-count");
+    function showEmptyState(iconName, titleText, text) {
+        const emptyState = el("div", "empty-state");
+        emptyState.append(
+            icon(iconName, "icon-lg"),
+            el("div", "empty-state-title", titleText),
+            el("div", "empty-state-text", text)
+        );
+        content.replaceChildren(emptyState);
+    }
 
-        // Clear loading state
-        while (elem.firstChild) {
-            elem.removeChild(elem.firstChild);
-        }
+    function mangaCard(muuid, [mangaTitle, mangaDescription]) {
+        const card = el("div", "manga-card");
+        card.onclick = () => window.location.href = "/manga/" + muuid;
 
-        const entries = Object.entries(data);
+        const cover = el("div", "manga-card-cover");
+        const img = el("img");
+        img.alt = (mangaTitle || "Manga") + " cover art";
+        img.src = coverUrl(muuid);
+        img.loading = "lazy";
+        img.onerror = () => {
+            img.onerror = null;
+            img.src = NO_COVER;
+        };
+        cover.appendChild(img);
 
-        // Update count
-        countElem.textContent = `${entries.length} manga`;
+        // Only the first paragraph, the rest are usually links and alternative titles
+        const description = (mangaDescription || "No description available.").split("\n")[0];
+
+        const body = el("div", "manga-card-content");
+        body.append(el("div", "manga-card-title", mangaTitle), el("div", "manga-card-description", description));
+
+        card.append(cover, body);
+        return card;
+    }
+
+    function setLibrary(library) {
+        const entries = Object.entries(library);
+        countElem.textContent = `${entries.length} ${entries.length === 1 ? "title" : "titles"}`;
 
         if (entries.length === 0) {
-            const emptyState = document.createElement("div");
-            emptyState.className = "empty-state";
-            emptyState.innerHTML = `
-                <div class="empty-state-icon">📚</div>
-                <div class="empty-state-title">Your library is empty</div>
-                <div class="empty-state-text">Start adding manga to build your collection</div>
-            `;
-            elem.appendChild(emptyState);
+            showEmptyState("book", "Your library is empty", "Downloaded manga show up here");
             return;
         }
-
-        for (const [key, value] of entries) {
-            const card = document.createElement("div");
-            card.className = "manga-card";
-
-            const cover = document.createElement("div");
-            cover.className = "manga-card-cover";
-
-            const img = document.createElement("img");
-            img.setAttribute("alt", value[0] + " cover art");
-            img.src = "/api/manga/cover/" + key + "?size=256";
-            img.onerror = function () {
-                this.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='150'%3E%3Crect width='100' height='150' fill='%23333'/%3E%3Ctext x='50%25' y='50%25' text-anchor='middle' fill='%23666' font-size='12'%3ENo Cover%3C/text%3E%3C/svg%3E";
-            };
-
-            cover.appendChild(img);
-
-            const content = document.createElement("div");
-            content.className = "manga-card-content";
-
-            const title = document.createElement("div");
-            title.className = "manga-card-title";
-            title.textContent = value[0];
-
-            const desc = document.createElement("div");
-            desc.className = "manga-card-description";
-
-            let description = value[1] || "No description available.";
-
-            // Clean up description
-            if (description.indexOf("\n") !== -1) {
-                description = description.substring(0, description.indexOf("\n"));
-            }
-
-            desc.textContent = description;
-
-            content.appendChild(title);
-            content.appendChild(desc);
-
-            card.appendChild(cover);
-            card.appendChild(content);
-
-            card.onclick = function () {
-                window.location.href = "/manga/" + key;
-            }
-
-            elem.appendChild(card);
-        }
+        content.replaceChildren(...entries.map(([muuid, info]) => mangaCard(muuid, info)));
     }
 
-    // Load saved view preference
-    const savedView = localStorage.getItem('libraryView');
-    if (savedView) {
-        setView(savedView);
-    }
+    setView(storageGet("libraryView", "grid"));
 
-
-    function updateLibrary() {
-        fetch("/library/update")
-    }
-
-    fetch("/library/data")
-        .then(response => response.json())
-        .then(data => set_library(data.response))
+    requestJson("/library/data")
+        .then(data => setLibrary(data.response))
         .catch(error => {
-            console.error('Error loading library:', error);
-            const elem = document.getElementById("content");
-            while (elem.firstChild) {
-                elem.removeChild(elem.firstChild);
-            }
-            const errorState = document.createElement("div");
-            errorState.className = "empty-state";
-            errorState.innerHTML = `
-                <div class="empty-state-icon">⚠️</div>
-                <div class="empty-state-title">Failed to load library</div>
-                <div class="empty-state-text">Please try refreshing the page</div>
-            `;
-            elem.appendChild(errorState);
+            console.error("Error loading library:", error);
+            showEmptyState("alert", "Failed to load library", "Please try refreshing the page");
         });
 </script>
 </body>

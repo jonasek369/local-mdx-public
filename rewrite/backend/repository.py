@@ -1,20 +1,19 @@
 import asyncio
 import json
-import time
 from dataclasses import asdict
-from typing import Optional, List, Set, Tuple
+from typing import Optional, List, Tuple, Iterable
 
 import aiohttp
 
 from rewrite.backend.connection import MangadexConnection, CredentialManager, MangaDownloader
 from rewrite.backend.database import Database
 from rewrite.backend.schemas import MangaIdentifier, ChapterIdentifier, ChapterList, MangaAttributes, \
-    ChapterAttributes, LatestChapter, MangaList, COVER_ART_MAX_SIZE, COVER_ART_512_SIZE, from_json, Chapter, Manga
+    ChapterAttributes, MangaList, COVER_ART_512_SIZE, Chapter, Manga
 from rewrite.backend.settings import load_settings, load_credentials
-from rewrite.backend.utils import perf_test, info, error, get_relationships, warning, debug
+from rewrite.backend.utils import perf_test, info, get_relationships, warning, debug, get_correct_language
 
 
-# Taking inspiration from how android works utilizing repositories which take connection nad database
+# Taking inspiration from how android works utilizing repositories which take connection and database
 # so it interfaces finding offline and online data
 class MangaRepository:
     def __init__(self):
@@ -26,28 +25,53 @@ class MangaRepository:
         self.connection = MangadexConnection(self.settings, self.credential_manager)
         self.downloader = MangaDownloader(self.settings)
 
-    def store_downloaded_pages(self, muuid: MangaIdentifier, cuuid: ChapterIdentifier, downloader: MangaDownloader):
-        chapter = self.database.get_chapter_attribute(cuuid)
-        if not chapter:
+    # ---------- localization ----------
+
+    def localize(self, languages, alt_languages=None) -> Optional[str]:
+        return get_correct_language(languages, alt_languages, self.settings)
+
+    def localize_manga(self, manga: Manga) -> dict:
+        """
+        Turns manga into json-able dict with title, description and tag names already in the users language.
+        Author and artist names are added to attributes when the relationships were included in the request
+        """
+        localized = asdict(manga)
+        attrs = localized["attributes"]
+        attrs["title"] = self.localize(manga.attributes.title, manga.attributes.altTitles)
+        attrs["description"] = self.localize(manga.attributes.description)
+        for tag in attrs["tags"]:
+            tag["attributes"]["name"] = self.localize(tag["attributes"]["name"])
+        for relationship_type in ("author", "artist"):
+            attrs[relationship_type + "s"] = [
+                {"id": relationship.id, "name": relationship.attributes["name"]}
+                for relationship in get_relationships(manga.relationships, relationship_type) or []
+                if relationship.attributes is not None
+            ]
+        return localized
+
+    # ---------- storing downloaded chapters ----------
+
+    def __store_pages(self, muuid: MangaIdentifier, cuuid: ChapterIdentifier, pages: Iterable[Tuple[int, bytes]]):
+        if not self.database.get_chapter_attribute(cuuid):
             chapter_list = self.connection.get_chapter_list(muuid)
-            self.database.set_chapter_attributes(muuid, chapter_list.data)
-        batch = []
-        for page, content in enumerate(downloader.finished[muuid][cuuid]):
-            batch.append((page + 1, content, cuuid))
+            if chapter_list is not None:
+                self.database.set_chapter_attributes(muuid, chapter_list.data)
+        batch = [(page, content, cuuid) for page, content in pages]
         self.database.set_chapter_pages(batch)
         self.settings.logger.log(debug, f"Saved {len(batch)} pages")
+
+    def store_downloaded_pages(self, muuid: MangaIdentifier, cuuid: ChapterIdentifier, downloader: MangaDownloader):
+        self.__store_pages(muuid, cuuid, enumerate(downloader.finished[muuid][cuuid], start=1))
         del downloader.finished[muuid][cuuid]
 
-    def store_downloaded_pages_from_external(self, muuid: MangaIdentifier, cuuid: ChapterAttributes, pages: dict):
-        chapter = self.database.get_chapter_attribute(cuuid)
-        if not chapter:
-            chapter_list = self.connection.get_chapter_list(muuid)
-            self.database.set_chapter_attributes(muuid, chapter_list.data)
-        batch = []
-        for page, content in pages.items():
-            batch.append((page, content, cuuid))
-        self.database.set_chapter_pages(batch)
-        self.settings.logger.log(debug, f"Saved {len(batch)} pages")
+    def download_chapter(self, muuid: MangaIdentifier, cuuid: ChapterIdentifier) -> bool:
+        pages = self.connection.download_chapter(cuuid)
+        if not pages:
+            return False
+        self.__store_pages(muuid, cuuid, pages.items())
+        return True
+
+    # ---------- manga ----------
 
     def get_manga_attributes(self, identifier: MangaIdentifier, local_only: bool = False) -> Optional[MangaAttributes]:
         if not local_only:
@@ -55,28 +79,25 @@ class MangaRepository:
             if manga is not None:
                 self.database.set_manga_attributes(manga)
                 return manga.attributes
-        db_manga = self.database.get_manga_attributes(identifier)
-        if db_manga:
-            return db_manga
-        return None
+        return self.database.get_manga_attributes(identifier) or None
 
-    def get_chapter_list(self, identifier: MangaIdentifier) -> ChapterList:
+    def get_chapter_list(self, identifier: MangaIdentifier) -> Optional[ChapterList]:
+        """Chapter list is only available online. Returns None when offline"""
         chapter_list = self.connection.get_chapter_list(identifier)
         if chapter_list:
             self.database.set_chapter_attributes(identifier, chapter_list.data)
-            return chapter_list
-        raise NotImplemented("Error. Offline usage of get_chapter_list is not Implemented!")
+        return chapter_list
 
     def get_cover_art(self, identifier: MangaIdentifier, size: int, size_any=False) -> Optional[bytes]:
         cover_art = self.database.get_cover_art(identifier, size=size, size_any=size_any)
-        if not cover_art:
-            fetch_cover_art = self.connection.get_cover_art(identifier, size=size)
-            if fetch_cover_art is not None:
-                self.database.set_cover_art(identifier, size, fetch_cover_art)
-            return fetch_cover_art
+        if cover_art:
+            return cover_art
+        cover_art = self.connection.get_cover_art(identifier, size=size)
+        if cover_art is not None:
+            self.database.set_cover_art(identifier, size, cover_art)
         return cover_art
 
-    def get_chapter_attributes(self, identifier: MangaIdentifier, ids: Optional[dict[str, str]] = None) -> Optional[
+    def get_chapter_attributes(self, identifier: ChapterIdentifier, ids: Optional[dict[str, str]] = None) -> Optional[
         ChapterAttributes]:
         """
         Retrieves chapter attributes for the given identifier.
@@ -85,25 +106,28 @@ class MangaRepository:
         are added as keys with their values.
         """
         chapters = self.database.get_chapter_attribute_raw(identifier)
-        if chapters:
-            cuuid, muuid, attributes = *chapters[:2], ChapterAttributes(*chapters[2:])
-            if ids is not None:
-                ids["muuid"] = muuid
-                ids["cuuid"] = cuuid
-            return attributes
-        return None
+        if not chapters:
+            return None
+        cuuid, muuid, attributes = *chapters[:2], ChapterAttributes(*chapters[2:])
+        if ids is not None:
+            ids["muuid"] = muuid
+            ids["cuuid"] = cuuid
+        return attributes
 
     def get_downloaded_pages(self, identifier: MangaIdentifier):
-        pages = self.database.get_downloaded_chapters(identifier)
-        return pages
+        return self.database.get_downloaded_chapters(identifier)
 
-    def get_page(self, identifier: MangaIdentifier, page: int):
-        page = self.database.get_page(identifier, page)
-        return page
+    def get_manga_feed(self, identifier: MangaIdentifier, force_latest=False) -> Optional[ChapterList]:
+        if not force_latest:
+            feed = self.database.get_manga_feed(identifier)
+            if feed is not None:
+                return feed
+        feed = self.connection.get_manga_feed(identifier, self.settings.translatedLanguage)
+        if feed is not None:
+            self.database.set_manga_feed(identifier, feed)
+        return feed
 
-    def get_pages(self, identifier: MangaIdentifier):
-        pages = self.database.get_pages(identifier)
-        return pages
+    # ---------- next / previous chapter ----------
 
     @staticmethod
     def resolve_chapter_id(chapter):
@@ -127,15 +151,14 @@ class MangaRepository:
             -1 -> next chapter
              1 -> previous chapter
         """
-        if direction not in (-1, 1) or not isinstance(direction, int):
-            raise Exception("Only 1 and -1 is supported as an direction. -1 -> next. 1 -> prev")
+        if direction not in (-1, 1):
+            raise ValueError("Only 1 and -1 is supported as an direction. -1 -> next. 1 -> prev")
 
         keys = list(current_volume_chapters.keys())
         target_index = current_chapter_index + direction
 
         if 0 <= target_index < len(keys):
-            chapter = current_volume_chapters[keys[target_index]]
-            return MangaRepository.resolve_chapter_id(chapter)
+            return MangaRepository.resolve_chapter_id(current_volume_chapters[keys[target_index]])
 
         volume_keys = list(volumes.keys())
         volume_index = volume_keys.index(volume) + direction
@@ -148,112 +171,85 @@ class MangaRepository:
             return None
 
         chapter_keys = list(adjacent_volume_chapters.keys())
-        chapter = (
-            adjacent_volume_chapters[chapter_keys[-1]]
-            if direction == -1
-            else adjacent_volume_chapters[chapter_keys[0]]
-        )
-
+        chapter = adjacent_volume_chapters[chapter_keys[-1] if direction == -1 else chapter_keys[0]]
         return MangaRepository.resolve_chapter_id(chapter)
 
     def get_manga_aggregate(self, muuid, params) -> Optional[dict]:
-        connection_aggregate = self.connection.get_manga_aggregate(muuid, params=params)
         str_params = json.dumps(params)
-        if connection_aggregate is None:
-            database_aggregate = self.database.get_manga_aggragate(muuid, str_params)
-            if database_aggregate:
-                return database_aggregate
-            if database_aggregate is None:
-                self.settings.logger.log(warning,
-                                         "Could not fetch aggregate and there is no local saved. When reading it will result to redirection to the manga instead of next chapter. Connect to internet to resolve.")
-                return None
-        else:
+        connection_aggregate = self.connection.get_manga_aggregate(muuid, params=params)
+        if connection_aggregate is not None:
             self.database.set_manga_aggregate(muuid, str_params, json.dumps(connection_aggregate))
             return connection_aggregate
 
+        database_aggregate = self.database.get_manga_aggragate(muuid, str_params)
+        if database_aggregate is None:
+            self.settings.logger.log(warning,
+                                     "Could not fetch aggregate and there is no local saved. When reading it will "
+                                     "result to redirection to the manga instead of next chapter. Connect to internet "
+                                     "to resolve.")
+        return database_aggregate
+
     def get_next_prev(self, identifier: ChapterIdentifier, is_for_local: bool) -> Tuple[Optional[dict], Optional[dict]]:
         """
-        This fucntion walks the aggregate provided from mangadex and gets next and prev chapter thanks to this
-        of manga has multiple chapters it will go to next one with the bonus of keeping the same scanlation group
+        This function walks the aggregate provided from mangadex and gets next and prev chapter. Thanks to this
+        if manga has multiple chapters it will go to next one with the bonus of keeping the same scanlation group
         if possible if not it will choose first one in the list `others`
 
         if my implementation is right it should be exact same function as mangadex
         """
-        _next, prev = None, None
-        if not is_for_local:
-            chapter_data = self.connection.get_chapter(identifier)
-            manga_relationship = get_relationships(chapter_data.relationships, "manga")[0]
-            muuid = manga_relationship.id
-            feed = self.get_manga_feed(muuid, force_latest=True)
-        else:
+        if is_for_local:
             muuid = self.database.chapter_to_manga_identifier(identifier)
-            feed = self.get_manga_feed(muuid, force_latest=False)
+        else:
+            muuid = self.connection.get_manga_uuid_from_chapter(identifier)
+        if muuid is None:
+            return None, None
+        feed = self.get_manga_feed(muuid, force_latest=not is_for_local)
+        if feed is None:
+            return None, None
 
-        current_chapter_filtered = list(filter(lambda chap: chap.id == identifier, feed.data))
-        if not current_chapter_filtered:
-            return _next, prev
-        current_chapter: Chapter = current_chapter_filtered[0]
+        current_chapter: Optional[Chapter] = next((chap for chap in feed.data if chap.id == identifier), None)
+        if current_chapter is None:
+            return None, None
+
+        params = {"translatedLanguage[]": self.settings.translatedLanguage}
         current_chapter_groups = get_relationships(current_chapter.relationships, "scanlation_group")
-
-
-        params = {
-            "translatedLanguage[]": self.settings.translatedLanguage
-        }
-
         if current_chapter_groups is not None:
             params["groups[]"] = [group.id for group in current_chapter_groups]
 
         aggregate = self.get_manga_aggregate(muuid, params)
         if aggregate is None:
             return None, None
-        volume, chapter = current_chapter.attributes.volume, current_chapter.attributes.chapter
+
         volumes = aggregate["volumes"]
         # if no volume is set mangadex expects string 'none' not json null
-        if volume is None:
-            volume = "none"
-        if volume not in volumes:
-            raise KeyError(f"Volume {volume} not found")
+        volume = current_chapter.attributes.volume or "none"
+        chapter = current_chapter.attributes.chapter
+        if volume not in volumes or chapter not in volumes[volume]["chapters"]:
+            self.settings.logger.log(warning, f"Chapter {chapter} in volume {volume} not found in aggregate")
+            return None, None
         current_volume_chapters = volumes[volume]["chapters"]
-
-        if chapter not in current_volume_chapters:
-            raise KeyError(f"Chapter {chapter} not found in volume {volume}")
         current_chapter_index = list(current_volume_chapters.keys()).index(chapter)
 
-        _next = self.get_adjacent_chapter_id(
-            volumes=volumes,
-            volume=volume,
-            current_volume_chapters=current_volume_chapters,
-            current_chapter_index=current_chapter_index,
-            direction=-1
-        )
+        def adjacent(direction):
+            uuid = self.get_adjacent_chapter_id(
+                volumes=volumes,
+                volume=volume,
+                current_volume_chapters=current_volume_chapters,
+                current_chapter_index=current_chapter_index,
+                direction=direction
+            )
+            return {"uuid": uuid, "local": self.database.is_chapter_downloaded(uuid)}
 
-        prev = self.get_adjacent_chapter_id(
-            volumes=volumes,
-            volume=volume,
-            current_volume_chapters=current_volume_chapters,
-            current_chapter_index=current_chapter_index,
-            direction=1
-        )
+        return adjacent(-1), adjacent(1)
 
-        return {"uuid": _next, "local": self.database.is_chapter_downloaded(_next)}, {"uuid": prev, "local": self.database.is_chapter_downloaded(prev)}
+    # ---------- discovery ----------
 
-    def get_manga_feed(self, identifier: MangaIdentifier, force_latest=False) -> Optional[ChapterList]:
-        if not force_latest:
-            feed = self.database.get_manga_feed(identifier)
-            if feed is not None:
-                return feed
-        feed = self.connection.get_manga_feed(identifier, self.settings.translatedLanguage)
-        if feed is not None:
-            self.database.set_manga_feed(identifier, feed)
-        return feed
-
-    async def _fetch_and_store_cover(self, session, identifier: MangaIdentifier, coverurl: str) -> None:
-        async with session.get(coverurl) as resp:
+    async def _fetch_and_store_cover(self, session, identifier: MangaIdentifier, cover_url: str) -> None:
+        async with session.get(cover_url) as resp:
             resp.raise_for_status()
-            content = await resp.read()
-            self.database.set_cover_art(identifier, COVER_ART_512_SIZE, content)
+            self.database.set_cover_art(identifier, COVER_ART_512_SIZE, await resp.read())
 
-    async def popular_new_titles(self):
+    async def popular_new_titles(self) -> Optional[MangaList]:
         popular = self.connection.get_popular_new_titles()
         if popular is None:
             return None
@@ -261,85 +257,70 @@ class MangaRepository:
         async with aiohttp.ClientSession() as session:
             tasks = []
             for manga in popular.data:
-                for relationship in manga.relationships:
-                    if relationship.type == "cover_art":
-                        coverurl = f"https://mangadex.org/covers/{manga.id}/{relationship.attributes['fileName']}.512.jpg"
-                        if not self.database.get_cover_art(manga.id, COVER_ART_512_SIZE):
-                            # Create async download task
-                            tasks.append(self._fetch_and_store_cover(session, manga.id, coverurl))
-
+                if self.database.get_cover_art(manga.id, COVER_ART_512_SIZE):
+                    continue
+                for relationship in get_relationships(manga.relationships, "cover_art") or []:
+                    cover_url = f"https://mangadex.org/covers/{manga.id}/{relationship.attributes['fileName']}.512.jpg"
+                    tasks.append(self._fetch_and_store_cover(session, manga.id, cover_url))
             if tasks:
                 await asyncio.gather(*tasks)
 
         return popular
 
-    @perf_test
-    def __get_updates(self):
-        # TODO: attributes have any language not just our selected
-        # This is pretty intresting approach but its not complete
-        # And it would cost multiple api calls. Ive decided it will be better
-        # To use mangadexes feed which comes with cost of requiring users credentials
-        return None
-        downloaded_mangas = self.database.all_manga_in_db()
-        latest_chapters = self.database.get_latest_chapters()
-        latest_chapters_map = {}
-        if latest_chapters is not None:
-            for latest_chapter in latest_chapters:
-                latest_chapters_map[latest_chapter.muuid] = latest_chapters
-        else:
-            latest_chapters_map = {}
-        muuid_list = [manga[0] for manga in downloaded_mangas]
-        attribute_map = {}
-        for muuid in muuid_list:
-            manga = self.connection.get_manga_from_muuid(muuid)
-            if manga is not None:
-                attribute_map[muuid] = manga.attributes
-                self.database.set_manga_attributes(manga)
-        for muuid in latest_chapters_map.keys():
-            if muuid not in attribute_map:
-                continue
-            if attribute_map[muuid].latestUploadedChapter != latest_chapters_map[muuid]:  # new != old
-                self.settings.logger.log(info, f"Update happened!")
-                self.settings.logger.log(info, f"{attribute_map[muuid].latestUploadedChapter} released")
-
-        for muuid in attribute_map.keys():
-            chapter = self.connection.get_chapter(attribute_map[muuid].latestUploadedChapter)
-            if chapter is not None:
-                self.database.set_latest_chapter(
-                    LatestChapter(
-                        muuid,
-                        attribute_map[muuid].latestUploadedChapter,
-                        chapter.attributes.updatedAt,
-                        chapter.attributes.createdAt,
-                        chapter.attributes.volume,
-                        chapter.attributes.chapter
-                    )
-                )
-
-    def sync_libraries(self, manga_uuids: List[str] = None):
-        if not self.credential_manager.validate_token(self.credential_manager.token):
+    def search_manga(self, params: dict) -> Optional[dict]:
+        result = self.connection.search_manga_advanced(params)
+        if result is None:
             return None
-        if not manga_uuids:
-            self.connection.sync_custom_list([manga[0] for manga in self.database.all_manga_in_db()])
-        else:
-            self.connection.sync_custom_list(manga_uuids)
+        return {
+            "total": result.total,
+            "limit": result.limit,
+            "offset": result.offset,
+            "data": [self.localize_manga(manga) for manga in result.data]
+        }
 
-    @perf_test
-    def get_updates(self, limit, offset):
-        # TODO: Store in db
-        sync_list_uuid, _ = self.connection.get_sync_list()
-        feed = self.connection.get_custom_list_feed(sync_list_uuid, limit, offset)
-        if feed is None:
-            self.settings.logger.log(warning, "Could not get the feed")
+    def get_tags(self) -> Optional[dict]:
+        """Returns tags grouped by their group (genre, theme, format, content) sorted by name"""
+        tags = self.connection.get_tags()
+        if tags is None:
             return None
-        if isinstance(feed, int):
-            self.settings.logger.log(info, "Credentials are not set")
-            return None
-        return feed
+        grouped = {}
+        for tag in tags:
+            grouped.setdefault(tag.attributes.group, []).append({
+                "id": tag.id,
+                "name": self.localize(tag.attributes.name)
+            })
+        for group in grouped.values():
+            group.sort(key=lambda tag: tag["name"] or "")
+        return grouped
+
+    def search_authors(self, name: str) -> Optional[List[dict]]:
+        return self.connection.search_authors(name)
 
     def get_latest_updated_chapters(self) -> Optional[ChapterList]:
         return self.connection.get_latest_updated_chapters()
 
-    def download_chapter(self, muuid, chapteruuid):
-        pages = self.connection.proxy_download_chapter(chapteruuid)
-        self.store_downloaded_pages_from_external(muuid, chapteruuid, pages)
+    # ---------- user (requires credentials) ----------
+
+    def is_authenticated(self) -> bool:
+        return self.credential_manager.validate_token(self.credential_manager.token)
+
+    def sync_libraries(self, manga_uuids: List[str] = None):
+        if not self.is_authenticated():
+            return None
+        if not manga_uuids:
+            manga_uuids = [manga[0] for manga in self.database.all_manga_in_db() or []]
+        self.connection.sync_custom_list(manga_uuids)
+
+    @perf_test
+    def get_updates(self, limit, offset) -> Optional[ChapterList]:
+        if not self.is_authenticated():
+            self.settings.logger.log(info, "Credentials are not set")
+            return None
+        sync_list = self.connection.get_sync_list()
+        if sync_list is None:
+            self.settings.logger.log(warning, "Sync list does not exist yet. Open library to create it")
+            return None
+        feed = self.connection.get_custom_list_feed(sync_list.id, limit, offset)
+        if feed is None:
+            self.settings.logger.log(warning, "Could not get the feed")
+        return feed

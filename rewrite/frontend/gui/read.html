@@ -2,9 +2,11 @@
 <html lang="en" data-theme="{{ 'dark' if darktheme else 'light' }}">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ page }} | Chapter {{ chapter_no }}</title>
 	<link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
 	<link rel="stylesheet" href="{{ url_for('static', filename='css/read.css') }}">
+	<script src="{{ url_for('static', filename='js/common.js') }}"></script>
 </head>
 <body>
     <!-- Loading overlay -->
@@ -21,35 +23,35 @@
     <!-- Top navigation bar -->
     <div class="top-bar">
         <div class="top-bar-left">
-            <a href="/manga/{{muuid}}" class="back-btn">← Back</a>
+            <a href="/manga/{{muuid}}" class="back-btn"><svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#arrow-left"></use></svg>Back</a>
             <span class="chapter-title">Chapter {{ chapter_no }}</span>
         </div>
 
         <div class="top-bar-center">
             <div class="page-nav">
-                <button class="nav-btn" id="first-page" onclick="goToFirstPage()">⟪</button>
-                <button class="nav-btn" id="prev-page" onclick="page_back()">‹</button>
+                <button class="nav-btn" id="first-page" onclick="goToFirstPage()" title="First page (Home)"><svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#chevrons-left"></use></svg></button>
+                <button class="nav-btn" id="prev-page" onclick="page_back()" title="Previous page (←)"><svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#chevron-left"></use></svg></button>
                 <div class="page-input-container">
                     <input type="number" class="page-input" id="page-input" value="{{page}}" min="1" max="{{pages}}">
                     <span class="page-total">/ {{pages}}</span>
                 </div>
-                <button class="nav-btn" id="next-page" onclick="page_next()">›</button>
-                <button class="nav-btn" id="last-page" onclick="goToLastPage()">⟫</button>
+                <button class="nav-btn" id="next-page" onclick="page_next()" title="Next page (→)"><svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#chevron-right"></use></svg></button>
+                <button class="nav-btn" id="last-page" onclick="goToLastPage()" title="Last page (End)"><svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#chevrons-right"></use></svg></button>
             </div>
         </div>
 
         <div class="top-bar-right">
-            <button class="chapter-nav-btn" id="prev-chapter">← Previous</button>
-            <button class="chapter-nav-btn" id="next-chapter">Next →</button>
+            <button class="chapter-nav-btn" id="prev-chapter"><svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#chevron-left"></use></svg>Previous chapter</button>
+            <button class="chapter-nav-btn" id="next-chapter">Next chapter<svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#chevron-right"></use></svg></button>
         </div>
     </div>
 
     <!-- Side navigation zones -->
     <div class="nav-zone left" onclick="page_back()">
-        <div class="nav-zone-icon">‹</div>
+        <div class="nav-zone-icon"><svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#chevron-left"></use></svg></div>
     </div>
     <div class="nav-zone right" onclick="page_next()">
-        <div class="nav-zone-icon">›</div>
+        <div class="nav-zone-icon"><svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#chevron-right"></use></svg></div>
     </div>
 
     <!-- Main content -->
@@ -64,21 +66,37 @@
                 End of Chapter {{ chapter_no }}
             </div>
             <div class="longstrip-nav-buttons">
-                <button class="longstrip-chapter-btn" id="longstrip-prev-chapter">← Previous Chapter</button>
-                <button class="longstrip-chapter-btn" id="longstrip-next-chapter">Next Chapter →</button>
+                <button class="longstrip-chapter-btn" id="longstrip-prev-chapter"><svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#chevron-left"></use></svg>Previous chapter</button>
+                <button class="longstrip-chapter-btn" id="longstrip-next-chapter">Next chapter<svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#chevron-right"></use></svg></button>
             </div>
-            <button class="longstrip-back-btn" onclick="window.location.href='/manga/{{muuid}}'">
-                Back to Manga
+            <button class="longstrip-back-btn" onclick="window.location.href = mangaUrl">
+                Back to manga
             </button>
         </div>
     </div>
 
-    <script>
-        window.token = '{{ token }}';
-        const pageRenderMode = '{{ page_render }}';
-        const isLongStrip = pageRenderMode === 'LONG_STRIP';
+    <div class="warning-modal" id="downloadModal" role="dialog" aria-modal="true" aria-labelledby="download-modal-title">
+        <div class="warning-content">
+            <div class="warning-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#download"></use></svg></div>
+            <h3 class="warning-title" id="download-modal-title">Downloading chapter</h3>
+            <p class="warning-text" id="download-modal-chapter"></p>
+            <div class="download-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="download-modal-bar">
+                <div class="download-progress-fill" id="download-modal-fill"></div>
+            </div>
+            <p class="warning-text" id="download-modal-status"></p>
+        </div>
+    </div>
 
-        const content = document.getElementById('content');
+    <script>
+        const CUUID = "{{ cuuid }}";
+        const CHAPTER_NO = "{{ chapter_no }}";
+        const mangaUrl = "/manga/{{ muuid }}";
+        const pageCount = {{ pages }};
+        const isLongStrip = "{{ page_render }}" === "LONG_STRIP";
+        // pages after the current one that are loaded in advance
+        const PRELOAD_PAGES = 3;
+
+        const content = document.getElementById("content");
         const loading = document.getElementById("loading");
         const progress = document.getElementById("progress");
         const pageInput = document.getElementById("page-input");
@@ -87,252 +105,304 @@
         const nextPageBtn = document.getElementById("next-page");
         const lastPageBtn = document.getElementById("last-page");
 
-        let nextChapter = null;
-        let nextChapterLocal = 1;
-        let prevChapter = null;
-        let prevChapterLocal = 1;
-
+        let page = Math.min(Math.max(parseInt("{{ page }}") || 1, 1), pageCount);
+        // filled by /read/next-prev, until then the end of the chapter does nothing
+        let adjacent = null;
         let relocated = false;
-        let pageCount = {{pages}};
-        let page = {{page}};
 
-        // Apply long strip mode styling
-        if (isLongStrip) {
-            document.body.classList.add('long-strip');
-            document.querySelector('.content-wrapper').classList.add('long-strip');
-            content.classList.add('long-strip');
+        function chapterUrl(which) {
+            const chapter = adjacent?.[which];
+            if (!chapter) return null;
+            const local = adjacent[which + "_local"];
+            return which === "next"
+                ? `/read/${chapter}/1?local=${local}`
+                : `/read/${chapter}?end=true&local=${local}`;
         }
 
+        function relocate(url) {
+            if (relocated || !url) return;
+            relocated = true;
+            window.location.href = url;
+        }
+
+        // ---------- downloading the next / previous chapter ----------
+
+        const downloadModal = document.getElementById("downloadModal");
+        const downloadModalTitle = document.getElementById("download-modal-title");
+        const downloadModalChapter = document.getElementById("download-modal-chapter");
+        const downloadModalBar = document.getElementById("download-modal-bar");
+        const downloadModalFill = document.getElementById("download-modal-fill");
+        const downloadModalStatus = document.getElementById("download-modal-status");
+
+        // chapter that is being waited for: {cuuid, label}
+        let pendingChapter = null;
+        let modalStream = null;
+
+        function closeDownloadModal() {
+            downloadModal.classList.remove("active");
+        }
+
+        // data is the raw SSE payload: a JSON object like
+        // {"state": "DOWNLOADING", "cuuid": "...", "progress": [done, total]}
+        // or None / null, which closes the modal
+        function update_modal(data) {
+            let state = null;
+            if (data && data !== "None" && data !== "null") {
+                try {
+                    state = JSON.parse(data);
+                } catch (error) {
+                    console.error("Could not parse reader stream message", data, error);
+                }
+            }
+
+            // only show the download of the chapter this page is waiting for
+            if (!state || !pendingChapter || state.cuuid !== pendingChapter.cuuid) {
+                closeDownloadModal();
+                return;
+            }
+
+            const [done, total] = Array.isArray(state.progress) ? state.progress : [0, 0];
+            const percent = total > 0 ? Math.min(100, Math.round(done / total * 100)) : 0;
+            const stateText = String(state.state || "").toLowerCase();
+
+            downloadModalTitle.textContent = stateText
+                ? stateText.charAt(0).toUpperCase() + stateText.slice(1) + " chapter"
+                : "Downloading chapter";
+            downloadModalChapter.textContent = pendingChapter.label;
+            downloadModalFill.style.width = percent + "%";
+            downloadModalBar.setAttribute("aria-valuenow", String(percent));
+            downloadModalStatus.textContent = total > 0 ? `Page ${done} of ${total} (${percent}%)` : "Preparing…";
+
+            downloadModal.classList.add("active");
+        }
+
+        // Opens the next / previous chapter. Chapters that are not downloaded yet are requested first
+        // and the page waits (polling can-read) until they are ready
+        function goToChapter(which) {
+            const url = chapterUrl(which);
+            if (relocated || !url) return;
+
+            const cuuid = adjacent[which];
+            if (adjacent[which + "_local"]) {
+                relocate(url);
+                return;
+            }
+
+            relocated = true;
+            pendingChapter = {cuuid, label: which === "next" ? "Next chapter" : "Previous chapter"};
+            // the stream is only needed while waiting, so it is opened on the first request
+            if (!modalStream) {
+                modalStream = new EventSource("/reader/stream");
+                modalStream.onmessage = event => update_modal(event.data);
+            }
+
+            const interval = setInterval(async () => {
+                try {
+                    const response = await requestJson(`/reader/can-read/${cuuid}`);
+                    if (response.response) {
+                        clearInterval(interval);
+                        window.location.href = url;
+                    }
+                } catch (error) {
+                    console.error("Failed to check chapter availability:", error);
+                }
+            }, 500);
+
+            requestJson(`/reader/request-read/${cuuid}`).catch(error => {
+                clearInterval(interval);
+                closeDownloadModal();
+                pendingChapter = null;
+                relocated = false;
+                alert("Could not download chapter: " + error.message);
+            });
+        }
+
+        // ---------- progress / buttons ----------
+
         function updateProgress() {
-            const percentage = (page / pageCount) * 100;
-            progress.style.width = percentage + '%';
+            let percentage;
+            if (isLongStrip) {
+                const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+                percentage = scrollable > 0 ? (window.scrollY / scrollable) * 100 : 100;
+            } else {
+                percentage = (page / pageCount) * 100;
+            }
+            progress.style.width = Math.min(percentage, 100) + "%";
         }
 
         function updateNavButtons() {
             firstPageBtn.disabled = page === 1;
-            prevPageBtn.disabled = page === 1 && prevChapter === null;
-            nextPageBtn.disabled = page === pageCount && nextChapter === null;
+            prevPageBtn.disabled = page === 1 && !adjacent?.prev;
+            nextPageBtn.disabled = page === pageCount && !adjacent?.next;
             lastPageBtn.disabled = page === pageCount;
         }
 
-        function goToFirstPage() {
-            if (page !== 1) {
-                set_page(1);
+        // ---------- pages ----------
+
+        function pageImage(number) {
+            return content.children.item(number - 1);
+        }
+
+        function preload(fromPage) {
+            for (let i = fromPage; i <= Math.min(fromPage + PRELOAD_PAGES, pageCount); i++) {
+                const img = pageImage(i);
+                if (img) img.loading = "eager";
             }
         }
 
-        function goToLastPage() {
-            if (page !== pageCount) {
-                set_page(pageCount);
-            }
-        }
-
-        pageInput.addEventListener('change', (e) => {
-            let newPage = parseInt(e.target.value);
-            if (isNaN(newPage) || newPage < 1) newPage = 1;
-            if (newPage > pageCount) newPage = pageCount;
-            pageInput.value = newPage;
-            if (newPage !== page) {
-                set_page(newPage);
-            }
-        });
-
-        pageInput.addEventListener('keypress', (e) => {
-            if (e.key === 'Enter') {
-                pageInput.blur();
-            }
-        });
-
-        async function full_load() {
-            await fetch("/manga/read-status", {
-                method: "POST",
-                body: JSON.stringify({
-                    "cuuid": "{{ cuuid }}",
-                    "read_state": 1
-                })
-            });
-
-            const totalPages = {{ pages }};
-            for (let i = 1; i <= totalPages; i++) {
-                const img = document.createElement("img");
-
-                img.src = `/page-image/{{cuuid}}/${i}`;
-                img.loading = "lazy";
-                img.decoding = "auto";
-
-                if (!isLongStrip) {
-                    img.classList.add("hidden");
-                    img.addEventListener("click", handle_click);
-                } else {
-                    img.addEventListener("click", handleLongStripClick);
-                }
-
-                content.appendChild(img);
-
-                updateProgress();
-                updateNavButtons();
-
-                // Hide loader after last page loads
-                if (i === totalPages) {
-                    loading.style.display = 'none';
-                }
-            }
-            set_page(page)
-            window.scrollTo({ top: 0, behavior: 'instant' });
-        }
-
-
-        function set_page(to_page) {
+        function set_page(toPage) {
             if (isLongStrip || content.children.length === 0) return;
+            toPage = Math.min(Math.max(toPage, 1), pageCount);
 
-            let current_page = content.children.item(page - 1);
-            let _set_page = content.children.item(to_page - 1);
+            pageImage(page)?.classList.add("hidden");
+            pageImage(toPage)?.classList.remove("hidden");
+            preload(toPage);
 
-            if (current_page) current_page.classList.add("hidden");
-            if (_set_page) _set_page.classList.remove("hidden");
+            pageInput.value = toPage;
+            document.title = `${toPage} | Chapter ${CHAPTER_NO}`;
+            // reloading the tab keeps the page
+            const query = new URLSearchParams(location.search);
+            query.delete("end");
+            history.replaceState(null, "", `/read/${CUUID}/${toPage}` + (query.size ? "?" + query : ""));
 
-            pageInput.value = to_page;
-            document.title = `${to_page} | Chapter {{ chapter_no }}`;
-
-            // Only scroll down on page changes, not on initial load
-            if (page !== to_page) {
-                const topBar = document.querySelector('.top-bar');
-                window.scrollTo({ top: topBar.offsetHeight, behavior: 'instant' });
+            if (page !== toPage) {
+                window.scrollTo({top: document.querySelector(".top-bar").offsetHeight, behavior: "instant"});
             }
 
-            page = to_page;
+            page = toPage;
             updateProgress();
             updateNavButtons();
         }
 
-        function handle_click(event) {
-            const image = event.target;
-            const boundingRect = image.getBoundingClientRect();
-            const clickX = event.clientX - boundingRect.left;
-            const imageWidth = boundingRect.width;
-            const midpoint = imageWidth / 2;
-
-            if (clickX < midpoint) {
-                page_back();
-            } else {
-                page_next();
-            }
+        function goToFirstPage() {
+            set_page(1);
         }
 
-        function handleLongStripClick(event) {
-            const image = event.target;
-            const boundingRect = image.getBoundingClientRect();
-            const clickX = event.clientX - boundingRect.left;
-            const imageWidth = boundingRect.width;
-            const midpoint = imageWidth / 2;
-
-            const scrollAmount = window.innerHeight;
-
-            if (clickX < midpoint) {
-                // Scroll up
-                window.scrollBy({ top: -scrollAmount, behavior: 'smooth' });
-            } else {
-                // Scroll down
-                window.scrollBy({ top: scrollAmount, behavior: 'smooth' });
-            }
+        function goToLastPage() {
+            set_page(pageCount);
         }
 
         function page_next() {
             if (isLongStrip || relocated) return;
-
-            if (page >= pageCount) {
-                if (nextChapter !== null) {
-                    window.location.href = "/read/" + nextChapter + "/1?local="+nextChapterLocal;
-                    relocated = true;
-                } else {
-                    window.location.href = "/manga/{{muuid}}";
-                }
-                return;
+            if (page < pageCount) {
+                set_page(page + 1);
+            } else if (adjacent) {
+                chapterUrl("next") ? goToChapter("next") : relocate(mangaUrl);
             }
-
-            set_page(page + 1);
         }
 
         function page_back() {
             if (isLongStrip || relocated) return;
-
-            if (page <= 1) {
-                if (prevChapter !== null) {
-                    window.location.href = "/read/" + prevChapter + "?end=true&local=" + prevChapterLocal;
-                    relocated = true;
-                }
-                return;
+            if (page > 1) {
+                set_page(page - 1);
+            } else {
+                goToChapter("prev");
             }
-
-            set_page(page - 1);
         }
 
-        document.addEventListener('keydown', (event) => {
-            if (document.activeElement === pageInput || isLongStrip) return;
+        // Clicking the left half of a page goes back, the right half forward.
+        // In long strip it scrolls by one screen instead
+        function handlePageClick(event) {
+            const rect = event.target.getBoundingClientRect();
+            const forward = event.clientX - rect.left >= rect.width / 2;
+            if (isLongStrip) {
+                window.scrollBy({top: forward ? window.innerHeight : -window.innerHeight, behavior: "smooth"});
+            } else {
+                forward ? page_next() : page_back();
+            }
+        }
 
-            switch (event.key) {
-                case "ArrowRight":
-                    page_next();
-                    break;
-                case "ArrowLeft":
-                    page_back();
-                    break;
-                case "Home":
-                    goToFirstPage();
-                    break;
-                case "End":
-                    goToLastPage();
-                    break;
+        function loadPages() {
+            for (let i = 1; i <= pageCount; i++) {
+                const img = document.createElement("img");
+                img.src = `/page-image/${CUUID}/${i}`;
+                img.alt = `Page ${i}`;
+                img.loading = "lazy";
+                img.decoding = "async";
+                if (!isLongStrip) img.classList.add("hidden");
+                img.addEventListener("click", handlePageClick);
+                content.appendChild(img);
+            }
+
+            // hide the loader once the first visible page is ready
+            const firstVisible = pageImage(isLongStrip ? 1 : page);
+            const hideLoader = () => loading.style.display = "none";
+            if (firstVisible) {
+                firstVisible.loading = "eager";
+                firstVisible.addEventListener("load", hideLoader, {once: true});
+                firstVisible.addEventListener("error", hideLoader, {once: true});
+            } else {
+                hideLoader();
+            }
+
+            if (isLongStrip) {
+                updateProgress();
+                updateNavButtons();
+            } else {
+                set_page(page);
+            }
+            window.scrollTo({top: 0, behavior: "instant"});
+        }
+
+        // ---------- events ----------
+
+        pageInput.addEventListener("change", () => {
+            const newPage = parseInt(pageInput.value);
+            set_page(isNaN(newPage) ? page : newPage);
+        });
+
+        pageInput.addEventListener("keydown", event => {
+            if (event.key === "Enter") pageInput.blur();
+        });
+
+        document.addEventListener("keydown", event => {
+            if (document.activeElement === pageInput || isLongStrip) return;
+            const actions = {ArrowRight: page_next, ArrowLeft: page_back, Home: goToFirstPage, End: goToLastPage};
+            if (actions[event.key]) {
+                event.preventDefault();
+                actions[event.key]();
             }
         });
 
-        // Update progress bar on scroll for long strip mode
         if (isLongStrip) {
-            window.addEventListener('scroll', updateProgress);
+            document.body.classList.add("long-strip");
+            document.querySelector(".content-wrapper").classList.add("long-strip");
+            content.classList.add("long-strip");
+            window.addEventListener("scroll", updateProgress, {passive: true});
         }
 
-        full_load();
+        function setupChapterButtons() {
+            const buttons = {
+                prev: [document.getElementById("prev-chapter"), document.getElementById("longstrip-prev-chapter")],
+                next: [document.getElementById("next-chapter"), document.getElementById("longstrip-next-chapter")],
+            };
+            for (const [which, [topButton, footerButton]] of Object.entries(buttons)) {
+                if (!chapterUrl(which)) continue;
+                topButton.style.display = "inline-flex";
+                footerButton.classList.add("visible");
+                topButton.onclick = footerButton.onclick = () => goToChapter(which);
+            }
+        }
 
-        fetch("/read/next-prev/{{cuuid}}?local={{ local }}")
-            .then(response => response.json())
+        // ---------- init ----------
+
+        loadPages();
+
+        // opening the chapter marks it as read
+        postJson("/manga/read-status", {cuuid: CUUID, read_state: 1})
+            .catch(error => console.error("Could not mark chapter as read", error));
+
+        requestJson(`/read/next-prev/${CUUID}?local={{ local }}`)
             .then(data => {
-                nextChapter = data["next"];
-                nextChapterLocal = data["next_local"];
-                prevChapter = data["prev"];
-                prevChapterLocal = data["prev_local"]
-
-
-                const prevBtn = document.getElementById('prev-chapter');
-                const nextBtn = document.getElementById('next-chapter');
-                const longstripPrevBtn = document.getElementById('longstrip-prev-chapter');
-                const longstripNextBtn = document.getElementById('longstrip-next-chapter');
-
-                if (prevChapter) {
-                    prevBtn.style.display = 'inline-block';
-                    prevBtn.onclick = () => {
-                        window.location.href = "/read/" + prevChapter + "?end=true&local="+prevChapterLocal;
-                    };
-
-                    longstripPrevBtn.classList.add('visible');
-                    longstripPrevBtn.onclick = () => {
-                        window.location.href = "/read/" + prevChapter + "?end=true&local="+prevChapterLocal;
-                    };
-                }
-
-                if (nextChapter) {
-                    nextBtn.style.display = 'inline-block';
-                    nextBtn.onclick = () => {
-                        window.location.href = "/read/" + nextChapter + "/1?local="+nextChapterLocal;
-                    };
-
-                    longstripNextBtn.classList.add('visible');
-                    longstripNextBtn.onclick = () => {
-                        window.location.href = "/read/" + nextChapter + "/1?local="+nextChapterLocal;
-                    };
-                }
-
-                updateNavButtons();
-            });
+                adjacent = data;
+                setupChapterButtons();
+            })
+            .catch(error => {
+                console.error("Could not load next / previous chapter", error);
+                // without it the end of the chapter leads back to the manga
+                adjacent = {};
+            })
+            .finally(updateNavButtons);
     </script>
 </body>
 </html>

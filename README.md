@@ -27,7 +27,7 @@ It allows you to download manga to your local drive and read them offline.
 - [ ] Add navbar and settings to landing page
 - [ ] Add tests to ensure offline functionality
 - [ ] Add pages to library view
-- [ ] Add advanced search page
+- [x] Add advanced search page
 - [ ] Add option to read manga without downloading
 
 ## Known Issues

@@ -1,5 +1,8 @@
 #!/bin/bash
 
+# Run from the folder containing this script so it works from any directory
+cd "$(dirname "$0")" || exit 1
+
 VENV_DIR="venv"
 
 # Create venv if it doesn't exist

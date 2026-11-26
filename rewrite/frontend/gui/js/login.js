@@ -1,10 +1,14 @@
-document.addEventListener("DOMContentLoaded", function () {
-    fetch("/auth/check").then(response => response.json()).then(data => {
-        const login_button = document.getElementById("login-button")
-        if (data.status === "ok") {
-            login_button.innerText = "Logged in"
-        } else {
-            login_button.innerText = "Missing credentials"
-        }
-    })
+// Shows in the navbar whether MangaDex credentials are set
+document.addEventListener("DOMContentLoaded", () => {
+    const label = document.querySelector("#login-button .login-label");
+    if (!label) return;
+
+    fetch("/auth/check")
+        .then(response => {
+            label.textContent = response.ok ? "Logged in" : "Missing credentials";
+            label.parentElement.title = "MangaDex: " + label.textContent.toLowerCase();
+        })
+        .catch(() => {
+            label.textContent = "Offline";
+        });
 });

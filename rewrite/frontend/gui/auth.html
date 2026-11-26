@@ -3,19 +3,25 @@
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<title>LMDX - Login</title>
+	<title>MangaDex credentials</title>
 	<link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
 	<link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
+	<script src="{{ url_for('static', filename='js/common.js') }}"></script>
 </head>
 <body>
     <div class="container">
-        <h2>Mangadex App Credentials</h2>
-        <form onsubmit="handle_login(); return false;">
+        <h2>MangaDex credentials</h2>
+        <p class="form-intro">
+            Needed for updates and library sync. Create a personal API client in your
+            <a href="https://mangadex.org/settings" target="_blank" rel="noopener">MangaDex settings</a>
+            and use its ID and secret below.
+        </p>
+        <form id="credentials-form">
             <label for="username">Username</label>
-            <input type="text" id="username" name="username" required>
+            <input type="text" id="username" name="username" autocomplete="username" required>
 
             <label for="password">Password</label>
-            <input type="password" id="password" name="password" required>
+            <input type="password" id="password" name="password" autocomplete="current-password" required>
 
             <label for="client-id">Client ID</label>
             <input type="text" id="client-id" name="client-id" required>
@@ -24,41 +30,47 @@
             <input type="password" id="client-secret" name="client-secret" required>
 
             <input type="submit" value="Save Credentials">
-			<input type="button" value="Clear keyring" onclick="clear_keyring()">
+            <input type="button" value="Clear saved credentials" id="clear-keyring" class="link-button">
         </form>
 	</div>
 
 <script>
-    window.token = '{{ token }}';
-	const redirect = "{{ back_redirect }}";
+    const form = document.getElementById("credentials-form");
+    const submitButton = form.querySelector('input[type="submit"]');
+    const clearButton = document.getElementById("clear-keyring");
+    const redirect = safeRedirect({{ back_redirect | tojson }});
 
-    function clear_keyring() {
-        fetch("/auth/null-credentials")
-	}
+    clearButton.addEventListener("click", async () => {
+        if (!confirm("Remove the saved MangaDex credentials from the keyring?")) return;
+        try {
+            await requestJson("/auth/null-credentials");
+            form.reset();
+            clearButton.value = "Saved credentials cleared";
+        } catch (error) {
+            alert("Could not clear keyring: " + error.message);
+        }
+    });
 
-    function handle_login() {
-        const payload = {
-            username: document.getElementById("username").value,
-            password: document.getElementById("password").value,
-            client_id: document.getElementById("client-id").value,
-            client_secret: document.getElementById("client-secret").value
-        };
+    form.addEventListener("submit", async event => {
+        event.preventDefault();
+        const value = id => document.getElementById(id).value.trim();
 
-        fetch('auth/set-credentials', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.status === 'ok') {
-                window.location.href = redirect;
-            } else {
-                alert('Login failed. Please check your credentials.');
-            }
-        })
-        .catch(() => alert('An error occurred while saving credentials.'));
-    }
+        submitButton.disabled = true;
+        submitButton.value = "Checking...";
+        try {
+            await postJson("/auth/set-credentials", {
+                username: value("username"),
+                password: document.getElementById("password").value,
+                client_id: value("client-id"),
+                client_secret: value("client-secret")
+            });
+            window.location.href = redirect;
+        } catch (error) {
+            alert("Login failed. Please check your credentials.");
+            submitButton.disabled = false;
+            submitButton.value = "Save Credentials";
+        }
+    });
 </script>
 </body>
 </html>

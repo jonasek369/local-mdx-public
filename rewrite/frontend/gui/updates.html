@@ -6,11 +6,18 @@
     <title>Updates</title>
 	<link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
 	<link rel="stylesheet" href="{{ url_for('static', filename='css/updates.css') }}">
+	<link rel="stylesheet" href="{{ url_for('static', filename='css/nav.css') }}">
+	<script src="{{ url_for('static', filename='js/common.js') }}"></script>
+	<script src="{{ url_for('static', filename='js/login.js') }}"></script>
 </head>
 <body>
-    <div class="header">
-        <div class="header-content">
-            <h1 class="header-title">Latest Updates</h1>
+    <div class="navbar">
+        {% include "partials/nav-links.html" %}
+        <div class="nav-middle">
+            <h1 class="page-title">Latest Updates</h1>
+        </div>
+        <div class="nav-right">
+            {% include "partials/login-button.html" %}
         </div>
     </div>
 
@@ -21,73 +28,87 @@
         </div>
         <div id="updates-container"></div>
         <div class="pagination">
-            <button class="page-btn" id="prev-page" onclick="changePage(-1)">← Previous</button>
+            <button class="page-btn" id="prev-page" onclick="changePage(-1)"><svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#chevron-left"></use></svg>Previous</button>
             <span class="page-number" id="page-counter">Page 1</span>
-            <button class="page-btn" id="next-page" onclick="changePage(1)">Next →</button>
+            <button class="page-btn" id="next-page" onclick="changePage(1)">Next<svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#chevron-right"></use></svg></button>
         </div>
     </div>
 
     <script>
-        window.token = '{{ token }}';
+        const ITEMS_PER_PAGE = 20;
+        // chapters shown before "Show all" is needed
+        const DISPLAY_LIMIT = 3;
+
+        const loading = document.getElementById("loading");
+        const container = document.getElementById("updates-container");
+        const pageCounter = document.getElementById("page-counter");
+        const prevBtn = document.getElementById("prev-page");
+        const nextBtn = document.getElementById("next-page");
+        const pagination = document.querySelector(".pagination");
+
         let currentPage = 1;
-        const itemsPerPage = 20;
 
         function changePage(direction) {
-            if (direction === -1 && currentPage <= 1) return;
+            if (currentPage + direction < 1) return;
             currentPage += direction;
             updatePage();
+            window.scrollTo({top: 0, behavior: "smooth"});
+        }
+
+        function showMessage(text, link) {
+            // nothing to page through
+            pagination.hidden = currentPage === 1;
+            const message = el("div", "loading", text);
+            if (link) {
+                const anchor = el("a", "", link.text);
+                anchor.href = link.href;
+                message.append(" ", anchor);
+            }
+            container.replaceChildren(message);
         }
 
         async function updatePage() {
-            const loading = document.getElementById('loading');
-            const container = document.getElementById('updates-container');
-            const pageCounter = document.getElementById('page-counter');
-            const prevBtn = document.getElementById('prev-page');
-            const nextBtn = document.getElementById('next-page');
+            loading.style.display = "block";
+            container.replaceChildren();
+            prevBtn.disabled = nextBtn.disabled = true;
 
-            loading.style.display = 'block';
-            container.innerHTML = '';
-
+            let feed;
             try {
-                const offset = (currentPage - 1) * itemsPerPage;
-                const response = await fetch(`/api/updates/data?limit=${itemsPerPage}&offset=${offset}`);
-                const data = await response.json();
-
-                loading.style.display = 'none';
-
-                if (!data.data || data.data.length === 0) {
-                    container.innerHTML = '<div class="loading">No updates found.</div>';
+                const auth = await fetch("/auth/check");
+                if (!auth.ok) {
+                    loading.style.display = "none";
+                    showMessage("Updates come from your MangaDex account.", {
+                        text: "Set your credentials",
+                        href: "/auth?from=/updates"
+                    });
                     return;
                 }
-
-                await createUpdateElements(data);
-
-                pageCounter.textContent = `Page ${currentPage}`;
-                prevBtn.disabled = currentPage === 1;
-                nextBtn.disabled = data.data.length < itemsPerPage;
-
+                feed = await requestJson(`/api/updates/data?limit=${ITEMS_PER_PAGE}&offset=${(currentPage - 1) * ITEMS_PER_PAGE}`);
             } catch (error) {
-                loading.style.display = 'none';
-                container.innerHTML = '<div class="loading">Error loading updates.</div>';
-                console.error('Error loading updates:', error);
+                loading.style.display = "none";
+                console.error("Error loading updates:", error);
+                showMessage("Error loading updates. " + error.message);
+                prevBtn.disabled = currentPage === 1;
+                return;
             }
-        }
 
-        function getMuuidFromChapter(chapter) {
-            for (let relationship of chapter.relationships) {
-                if (relationship.type === "manga") {
-                    return relationship.id;
-                }
+            pagination.hidden = false;
+            pageCounter.textContent = `Page ${currentPage}`;
+            prevBtn.disabled = currentPage === 1;
+            nextBtn.disabled = currentPage * ITEMS_PER_PAGE >= feed.total;
+
+            if (!feed.data?.length) {
+                loading.style.display = "none";
+                showMessage("No updates found.");
+                return;
             }
-            throw Error(`Chapter ${chapter.id} manga not found`);
+            await renderUpdates(feed.data);
+            loading.style.display = "none";
         }
 
         function formatTimeAgo(dateString) {
-            const date = new Date(dateString);
-            const now = new Date();
-            const seconds = Math.floor((now - date) / 1000);
-
-            if (seconds < 60) return 'just now';
+            const seconds = Math.floor((Date.now() - new Date(dateString)) / 1000);
+            if (seconds < 60) return "just now";
             const minutes = Math.floor(seconds / 60);
             if (minutes < 60) return `${minutes}m ago`;
             const hours = Math.floor(minutes / 60);
@@ -98,165 +119,125 @@
             if (weeks < 4) return `${weeks}w ago`;
             const months = Math.floor(days / 30);
             if (months < 12) return `${months}mo ago`;
-            const years = Math.floor(days / 365);
-            return `${years}y ago`;
+            return `${Math.floor(days / 365)}y ago`;
         }
 
-        function downloadUpdates(muuid) {
-            fetch("/manga/download/push-job", {
-            	method: "POST",
-            	headers: {
-            	    "Content-Type": "application/json",
-            	},
-            	body: JSON.stringify({
-            	    id: muuid
-            	})
-        	})
-        }
-
-        async function createUpdateElements(chapterList) {
-            const chaptersByManga = {};
-
-            chapterList.data.forEach(chapter => {
-                const muuid = getMuuidFromChapter(chapter);
-                if (!chaptersByManga[muuid]) {
-                    chaptersByManga[muuid] = [];
-                }
-                chaptersByManga[muuid].push(chapter);
-            });
-
-            const container = document.getElementById('updates-container');
-
-            for (const muuid in chaptersByManga) {
-                const chapters = chaptersByManga[muuid];
-
-                try {
-                    const response = await fetch("/manga/" + muuid + "/attributes");
-                    const attributes = await response.json();
-
-                    const mangaDiv = document.createElement('div');
-                    mangaDiv.className = 'manga-update';
-
-                    const headerDiv = document.createElement('div');
-                    headerDiv.className = 'manga-header';
-                    headerDiv.onclick = () => window.location.href = `/manga/${muuid}`;
-
-                    const cover = document.createElement('img');
-                    cover.className = 'manga-cover';
-                    cover.src = `/api/manga/cover/${muuid}?small=1`;
-                    cover.alt = attributes.title.en || 'Manga Cover';
-
-                    const infoDiv = document.createElement('div');
-                    infoDiv.className = 'manga-info';
-
-                    const title = document.createElement('a');
-                    title.className = 'manga-title';
-                    title.href = `/manga/${muuid}`;
-                    title.textContent = attributes.title || 'Unknown Title';
-                    title.onclick = (e) => e.stopPropagation();
-
-                    const stats = document.createElement('div');
-                    stats.className = 'manga-stats';
-                    stats.innerHTML = `
-                        <span>${chapters.length} new chapter${chapters.length > 1 ? 's' : ''}</span>
-                        <span>•</span>
-                        <span>${formatTimeAgo(chapters[0].attributes.createdAt)}</span>
-                    `;
-
-                    infoDiv.appendChild(title);
-                    infoDiv.appendChild(stats);
-
-                    const downloadBtn = document.createElement('button');
-                    downloadBtn.className = 'download-btn';
-                    downloadBtn.textContent = 'Download Updates';
-                    downloadBtn.onclick = (e) => {
-                        e.stopPropagation();
-                        downloadUpdates(muuid);
-                    };
-
-                    headerDiv.appendChild(cover);
-                    headerDiv.appendChild(infoDiv);
-                    headerDiv.appendChild(downloadBtn);
-
-                    const chaptersList = document.createElement('div');
-                    chaptersList.className = 'chapters-list';
-                    chaptersList.id = `chapters-${muuid}`;
-
-                    const displayLimit = 3;
-                    chapters.forEach((chapter, index) => {
-                        const chapterLink = document.createElement('a');
-                        chapterLink.className = 'chapter-item';
-                        chapterLink.href = `/read/${chapter.id}/1`;
-
-                        const leftDiv = document.createElement('div');
-                        leftDiv.className = 'chapter-left';
-
-                        // TODO: Change to view status
-                        const flag = document.createElement('div');
-                        flag.className = 'chapter-flag';
-                        flag.textContent = (chapter.attributes.translatedLanguage || 'en').toUpperCase().slice(0, 2);
-
-                        const chapterInfo = document.createElement('div');
-                        chapterInfo.className = 'chapter-info';
-
-                        const titleLine = document.createElement('div');
-                        titleLine.className = 'chapter-title-line';
-                        const volText = chapter.attributes.volume ? `Vol. ${chapter.attributes.volume} ` : '';
-                        const chText = chapter.attributes.chapter ? `Ch. ${chapter.attributes.chapter}` : '';
-                        const chTitle = chapter.attributes.title ? ` - ${chapter.attributes.title}` : '';
-                        titleLine.textContent = `${volText}${chText}${chTitle}`;
-
-                        const meta = document.createElement('div');
-                        meta.className = 'chapter-meta';
-                        meta.textContent = `${chapter.attributes.uploader || 'Unknown'} • ${formatTimeAgo(chapter.attributes.createdAt)}`;
-
-                        chapterInfo.appendChild(titleLine);
-                        chapterInfo.appendChild(meta);
-
-                        const rightDiv = document.createElement('div');
-                        rightDiv.className = 'chapter-right';
-
-                        const pages = document.createElement('div');
-                        pages.className = 'chapter-pages';
-                        pages.innerHTML = `<span>📄</span><span>${chapter.attributes.pages}</span>`;
-
-                        rightDiv.appendChild(pages);
-                        leftDiv.appendChild(flag);
-                        leftDiv.appendChild(chapterInfo);
-                        chapterLink.appendChild(leftDiv);
-                        chapterLink.appendChild(rightDiv);
-
-                        chaptersList.appendChild(chapterLink);
-                    });
-
-                    mangaDiv.appendChild(headerDiv);
-                    mangaDiv.appendChild(chaptersList);
-
-                    if (chapters.length > displayLimit) {
-                        const expandBtn = document.createElement('button');
-                        expandBtn.className = 'expand-btn';
-                        expandBtn.textContent = `Show all ${chapters.length} chapters ▼`;
-                        let isExpanded = false;
-
-                        expandBtn.onclick = () => {
-                            isExpanded = !isExpanded;
-                            chaptersList.classList.toggle('expanded');
-                            expandBtn.textContent = isExpanded
-                                ? `Show less ▲`
-                                : `Show all ${chapters.length} chapters ▼`;
-                        };
-
-                        mangaDiv.appendChild(expandBtn);
-                    } else {
-                        chaptersList.classList.add('expanded');
-                    }
-
-                    container.appendChild(mangaDiv);
-
-                } catch (error) {
-                    console.error(`Error loading manga ${muuid}:`, error);
-                }
+        async function downloadUpdates(muuid, button) {
+            button.disabled = true;
+            try {
+                await postJson("/downloader/push-job", {id: muuid});
+                button.replaceChildren(icon("check"), el("span", "", "Queued"));
+            } catch (error) {
+                button.replaceChildren(icon("alert"), el("span", "", "Failed, retry"));
+                button.disabled = false;
+                console.error("Could not add manga to queue", error);
             }
+        }
+
+        function chapterItem(chapter) {
+            const attrs = chapter.attributes;
+            const link = el("a", "chapter-item");
+            // local=0 downloads the chapter first when it is not in the database yet
+            link.href = `/read/${chapter.id}/1?local=0`;
+
+            const title = [
+                attrs.volume && `Vol. ${attrs.volume}`,
+                attrs.chapter && `Ch. ${attrs.chapter}`
+            ].filter(Boolean).join(" ") + (attrs.title ? ` - ${attrs.title}` : "");
+
+            const info = el("div", "chapter-info");
+            info.append(
+                el("div", "chapter-title-line", title || "Oneshot"),
+                el("div", "chapter-meta", formatTimeAgo(attrs.createdAt))
+            );
+
+            const left = el("div", "chapter-left");
+            left.append(el("div", "chapter-flag", (attrs.translatedLanguage || "en").toUpperCase().slice(0, 2)), info);
+
+            const pages = el("div", "chapter-pages");
+            pages.title = "Pages";
+            pages.append(icon("file"), el("span", "", attrs.pages));
+            const right = el("div", "chapter-right");
+            right.appendChild(pages);
+
+            link.append(left, right);
+            return link;
+        }
+
+        function mangaUpdate(muuid, attributes, chapters) {
+            const mangaTitle = attributes?.title || "Unknown Title";
+            const mangaDiv = el("div", "manga-update");
+
+            const header = el("div", "manga-header");
+            header.onclick = () => window.location.href = `/manga/${muuid}`;
+
+            const cover = el("img", "manga-cover");
+            cover.src = coverUrl(muuid);
+            cover.alt = mangaTitle;
+            cover.loading = "lazy";
+
+            const titleLink = el("a", "manga-title", mangaTitle);
+            titleLink.href = `/manga/${muuid}`;
+            titleLink.onclick = e => e.stopPropagation();
+
+            const stats = el("div", "manga-stats");
+            stats.append(
+                el("span", "", `${chapters.length} new chapter${chapters.length > 1 ? "s" : ""}`),
+                el("span", "", formatTimeAgo(chapters[0].attributes.createdAt))
+            );
+
+            const info = el("div", "manga-info");
+            info.append(titleLink, stats);
+
+            const downloadBtn = withIcon("button", "button button-secondary download-btn", "download", "Download");
+            downloadBtn.onclick = e => {
+                e.stopPropagation();
+                downloadUpdates(muuid, downloadBtn);
+            };
+
+            header.append(cover, info, downloadBtn);
+
+            const chaptersList = el("div", "chapters-list");
+            chaptersList.append(...chapters.map(chapterItem));
+            mangaDiv.append(header, chaptersList);
+
+            if (chapters.length > DISPLAY_LIMIT) {
+                const showAll = `Show all ${chapters.length} chapters`;
+                const expandBtn = el("button", "expand-btn");
+                const expandLabel = el("span", "", showAll);
+                expandBtn.append(expandLabel, icon("chevron-down"));
+                expandBtn.onclick = () => {
+                    const expanded = chaptersList.classList.toggle("expanded");
+                    expandBtn.classList.toggle("expanded", expanded);
+                    expandLabel.textContent = expanded ? "Show less" : showAll;
+                };
+                mangaDiv.appendChild(expandBtn);
+            } else {
+                chaptersList.classList.add("expanded");
+            }
+            return mangaDiv;
+        }
+
+        async function renderUpdates(chapters) {
+            const chaptersByManga = new Map();
+            for (const chapter of chapters) {
+                const muuid = getRelationship(chapter.relationships, "manga")?.id;
+                if (!muuid) continue;
+                if (!chaptersByManga.has(muuid)) chaptersByManga.set(muuid, []);
+                chaptersByManga.get(muuid).push(chapter);
+            }
+
+            // titles are fetched in parallel, a failed one only loses its title
+            const attributes = await Promise.all([...chaptersByManga.keys()].map(muuid =>
+                requestJson(`/manga/${muuid}/attributes`).catch(error => {
+                    console.error(`Error loading manga ${muuid}:`, error);
+                    return null;
+                })
+            ));
+
+            container.replaceChildren(...[...chaptersByManga].map(([muuid, mangaChapters], index) =>
+                mangaUpdate(muuid, attributes[index], mangaChapters)
+            ));
         }
 
         updatePage();

@@ -1,0 +1,17 @@
+{# Left part of the navbar, shared by every page that has one. The current page is marked by js/common.js #}
+{% set icons = url_for('static', filename='icons.svg') %}
+<div class="nav-left">
+    <a class="logo" href="/">LMDX</a>
+    <a class="button button-secondary" href="/downloader/manager" title="Download Manager">
+        <svg class="icon" aria-hidden="true"><use href="{{ icons }}#download"></use></svg>Download Manager
+    </a>
+    <a class="button button-secondary" href="/library" title="Library">
+        <svg class="icon" aria-hidden="true"><use href="{{ icons }}#book"></use></svg>Library
+    </a>
+    <a class="button button-secondary" href="/updates" title="Updates">
+        <svg class="icon" aria-hidden="true"><use href="{{ icons }}#clock"></use></svg>Updates
+    </a>
+    <a class="button button-secondary" href="/search" title="Search">
+        <svg class="icon" aria-hidden="true"><use href="{{ icons }}#search"></use></svg>Search
+    </a>
+</div>

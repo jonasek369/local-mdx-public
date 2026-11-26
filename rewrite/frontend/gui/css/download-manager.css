@@ -1,41 +1,10 @@
 /* download-manager.html — page-specific styles. Shared reset, theme variables and body defaults live in base.css. */
 
-/* This page uses a different shadow strength than the base theme */
-:root[data-theme="dark"] {
-    --md-shadow: rgba(0, 0, 0, 0.5);
-}
-
-body {
-    color: var(--md-text);
-    min-height: 100vh;
-    padding: 0;
-}
-
-.header {
-    background: var(--md-surface);
-    border-bottom: 1px solid var(--md-border);
-    padding: 16px 24px;
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    position: sticky;
-    top: 0;
-    z-index: 100;
-}
-
-.nav-middle h1 {
-    color: var(--md-text);
-    font-size: 20px;
-    font-weight: 600;
-}
-
 .status-indicator {
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 6px 12px;
-    background: var(--md-bg);
-    border-radius: 4px;
+    padding: 0 6px;
     font-size: 13px;
     color: var(--md-text-secondary);
 }
@@ -48,75 +17,17 @@ body {
 }
 
 .status-dot.paused {
-    background: var(--md-text-secondary);
+    background: var(--md-text-muted);
 }
 
 .status-dot.rate-limited {
-    background: var(--md-accent);
+    background: var(--md-warning);
 }
 
 .container {
-    max-width: 1400px;
+    max-width: 1000px;
     margin: 0 auto;
-    padding: 24px;
-}
-
-.button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 8px 16px;
-    font-size: 14px;
-    font-weight: 500;
-    text-decoration: none;
-    background: var(--md-accent);
-    color: white;
-    border: none;
-    border-radius: 4px;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    gap: 6px;
-}
-
-.button:hover {
-    background: var(--md-accent-hover);
-}
-
-.button-secondary {
-    background: var(--md-surface);
-    color: var(--md-text);
-    border: 1px solid var(--md-border);
-}
-
-.button-secondary:hover {
-    background: var(--md-surface-hover);
-}
-
-.button-small {
-    padding: 4px 10px;
-    font-size: 13px;
-}
-
-.button-danger {
-    background: transparent;
-    color: var(--md-danger);
-    border: 1px solid var(--md-danger);
-}
-
-.button-danger:hover {
-    background: var(--md-danger);
-    color: white;
-}
-
-.button-success {
-    background: transparent;
-    color: var(--md-success);
-    border: 1px solid var(--md-success);
-}
-
-.button-success:hover {
-    background: var(--md-success);
-    color: white;
+    padding: 28px 24px 48px;
 }
 
 .section {
@@ -127,98 +38,133 @@ body {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 16px;
+    gap: 12px;
+    margin-bottom: 12px;
 }
 
 .section-title {
-    font-size: 18px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 16px;
     font-weight: 600;
     color: var(--md-text);
 }
 
+.queue-count {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--md-text-secondary);
+}
+
 .controls {
     display: flex;
-    gap: 12px;
-    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.button-small {
+    padding: 4px 9px;
+    font-size: 13px;
+}
+
+.button-remove:hover {
+    color: var(--md-danger);
+    border-color: var(--md-danger);
+}
+
+.button-remove:hover .icon {
+    color: inherit;
 }
 
 .card {
     background: var(--md-surface);
     border: 1px solid var(--md-border);
-    border-radius: 6px;
+    border-radius: var(--md-radius);
     overflow: hidden;
-}
-
-.table-header {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    padding: 12px 16px;
-    background: var(--md-bg);
-    border-bottom: 1px solid var(--md-border);
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--md-text-secondary);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
 }
 
 .row {
     display: grid;
     grid-template-columns: 1fr auto;
-    padding: 16px;
+    gap: 16px;
+    padding: 12px 16px;
     border-bottom: 1px solid var(--md-border);
-    transition: background 0.2s ease;
     align-items: center;
-}
-
-.row:hover {
-    background: var(--md-surface-hover);
 }
 
 .row:last-child {
     border-bottom: none;
 }
 
+.row:hover {
+    background: var(--md-surface-hover);
+}
+
 .cell {
     color: var(--md-text);
     font-size: 14px;
+    min-width: 0;
 }
 
 .cell-title {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
     font-weight: 500;
+}
+
+.cell-title a,
+.download-title {
+    color: var(--md-text);
+    text-decoration: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cell-title a:hover,
+.download-title:hover {
+    text-decoration: underline;
+}
+
+.queue-position {
+    min-width: 18px;
+    font-size: 12px;
+    color: var(--md-text-muted);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
 }
 
 .cell-actions {
     display: flex;
-    gap: 8px;
+    gap: 6px;
 }
 
 .empty-state {
-    padding: 48px 24px;
+    padding: 36px 24px;
     text-align: center;
     color: var(--md-text-secondary);
-    font-size: 14px;
 }
 
-input[type="radio"] {
-    width: 16px;
-    height: 16px;
-    margin-right: 10px;
-    cursor: pointer;
-    accent-color: var(--md-accent);
+/* ---------- Current download ---------- */
+#currently-working-on .row {
+    grid-template-columns: 1fr;
+    padding: 16px;
 }
 
-label {
-    color: var(--md-text);
-    font-size: 14px;
-    font-weight: 500;
-    cursor: pointer;
-    user-select: none;
-    flex: 1;
+#currently-working-on .row:hover {
+    background: none;
 }
 
-.progress-container {
-    margin-top: 8px;
+.download-info {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.download-title {
+    font-weight: 600;
+    font-size: 15px;
 }
 
 .progress-bar {
@@ -233,51 +179,24 @@ label {
 .progress-fill {
     height: 100%;
     background: var(--md-accent);
-    border-radius: 3px;
     transition: width 0.3s ease;
 }
 
 .progress-text {
+    display: flex;
+    justify-content: space-between;
     font-size: 12px;
     color: var(--md-text-secondary);
-}
-
-.download-info {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-}
-
-.download-title {
-    font-weight: 500;
-    color: var(--md-text);
+    font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 768px) {
     .container {
-        padding: 16px;
-    }
-
-    .header {
-        padding: 12px 16px;
-    }
-
-    .nav-middle h1 {
-        font-size: 18px;
-    }
-
-    .table-header {
-        display: none;
+        padding: 16px 16px 32px;
     }
 
     .row {
         grid-template-columns: 1fr;
-        gap: 12px;
+        gap: 10px;
     }
-
-    .cell-actions {
-        width: 100%;
-        justify-content: flex-start;
-    }
-
 }

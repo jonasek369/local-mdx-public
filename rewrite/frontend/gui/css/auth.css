@@ -1,48 +1,37 @@
-/* auth.html — page-specific styles. Shared reset, theme variables and body defaults live in base.css. */
+/* auth.html and login.html — small centered forms. Shared reset, theme variables and body defaults live in base.css. */
 
 body {
-    color: var(--md-text);
     display: flex;
     align-items: center;
     justify-content: center;
-    height: 100vh;
-}
-
-.back-button {
-    position: absolute;
-    top: 24px;
-    left: 24px;
-    background: none;
-    color: var(--md-text);
-    border: 1px solid var(--md-border);
-    padding: 8px 16px;
-    border-radius: 6px;
-    font-size: 14px;
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-
-.back-button:hover {
-    background-color: var(--md-surface-hover);
-    border-color: var(--md-accent);
-    color: var(--md-accent);
+    min-height: 100vh;
+    padding: 24px 16px;
 }
 
 .container {
     background-color: var(--md-surface);
     border: 1px solid var(--md-border);
-    border-radius: 10px;
-    padding: 40px 32px;
-    box-shadow: 0 8px 24px var(--md-shadow);
-    width: 360px;
-    animation: fadeIn 0.4s ease-in-out;
+    border-radius: var(--md-radius);
+    padding: 32px 28px;
+    width: 380px;
+    max-width: 100%;
 }
 
 h2 {
-    text-align: center;
-    font-size: 22px;
+    font-size: 20px;
     font-weight: 700;
-    margin-bottom: 24px;
+    margin-bottom: 6px;
+    color: var(--md-text);
+}
+
+.form-intro {
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--md-text-secondary);
+    margin-bottom: 8px;
+}
+
+.form-intro a {
     color: var(--md-text);
 }
 
@@ -50,79 +39,64 @@ label {
     display: block;
     margin-top: 16px;
     margin-bottom: 6px;
-    font-size: 14px;
-    color: var(--md-text-secondary);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--md-text);
 }
 
 input[type="text"],
 input[type="password"] {
     width: 100%;
-    padding: 12px 14px;
+    padding: 9px 12px;
     border: 1px solid var(--md-border);
-    border-radius: 6px;
-    background-color: var(--md-surface-hover);
+    border-radius: var(--md-radius-sm);
+    background-color: var(--md-bg);
     color: var(--md-text);
     font-size: 14px;
-    transition: all 0.2s ease;
+    transition: border-color 0.15s;
 }
 
 input[type="text"]:focus,
 input[type="password"]:focus {
-    border-color: var(--md-accent);
+    border-color: var(--md-border-strong);
     outline: none;
-    background-color: var(--md-surface);
 }
 
 input[type="submit"] {
     margin-top: 24px;
     width: 100%;
-    padding: 12px 16px;
+    padding: 10px 16px;
     background-color: var(--md-accent);
-    border: none;
-    border-radius: 6px;
-    color: white;
+    border: 1px solid var(--md-accent);
+    border-radius: var(--md-radius-sm);
+    color: #fff;
     font-weight: 600;
-    font-size: 15px;
+    font-size: 14px;
     cursor: pointer;
-    transition: background-color 0.2s ease;
+    transition: background-color 0.15s;
 }
 
 input[type="submit"]:hover {
     background-color: var(--md-accent-hover);
 }
 
-input[type="button"] {
-    margin-top: 24px;
-    width: 100%;
-    padding: 12px 16px;
-    background-color: var(--md-accent);
+input[type="submit"]:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.link-button {
+    display: block;
+    margin: 14px auto 0;
+    padding: 4px 8px;
+    background: none;
     border: none;
-    border-radius: 6px;
-    color: white;
-    font-weight: 600;
-    font-size: 15px;
-    cursor: pointer;
-    transition: background-color 0.2s ease;
-}
-
-input[type="button"]:hover {
-    background-color: var(--md-accent-hover);
-}
-
-.footer-note {
-    margin-top: 20px;
-    text-align: center;
-    font-size: 13px;
     color: var(--md-text-secondary);
+    font-size: 13px;
+    cursor: pointer;
 }
 
-@media (max-width: 480px) {
-    .container {
-        width: 90%;
-        padding: 28px 20px;
-    }
-
-    h2 {
-        font-size: 20px;
-    }
+.link-button:hover {
+    color: var(--md-danger);
+    text-decoration: underline;
 }

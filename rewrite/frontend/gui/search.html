@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="{{ 'dark' if darktheme else 'light' }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Search</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/search.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/nav.css') }}">
+</head>
+<body>
+<script src="{{ url_for('static', filename='js/common.js') }}"></script>
+<script src="{{ url_for('static', filename='js/login.js') }}"></script>
+
+<div class="navbar">
+    {% include "partials/nav-links.html" %}
+
+    <div class="nav-middle">
+        <h1 class="page-title">Advanced Search</h1>
+    </div>
+
+    <div class="nav-right">
+        {% include "partials/login-button.html" %}
+    </div>
+</div>
+
+<main class="search-page">
+    <form class="search-bar" id="search-form">
+        <div class="search-input-wrapper">
+            <svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#search"></use></svg>
+            <input type="text" id="title-input" placeholder="Search by title..." autocomplete="off">
+        </div>
+        <button type="button" class="button button-secondary filter-toggle" id="filter-toggle">
+            <svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#sliders"></use></svg>Filters <span class="filter-count" id="filter-count"></span>
+        </button>
+        <button type="submit" class="button button-primary">Search</button>
+    </form>
+
+    <section class="filters" id="filters" hidden>
+        <div class="filter-grid">
+            <div class="filter-field">
+                <label class="filter-label" for="order-select">Sort by</label>
+                <select id="order-select">
+                    <option value="">Best match</option>
+                    <option value="latestUploadedChapter.desc">Latest upload</option>
+                    <option value="latestUploadedChapter.asc">Oldest upload</option>
+                    <option value="title.asc">Title ascending</option>
+                    <option value="title.desc">Title descending</option>
+                    <option value="rating.desc">Highest rating</option>
+                    <option value="rating.asc">Lowest rating</option>
+                    <option value="followedCount.desc">Most follows</option>
+                    <option value="followedCount.asc">Fewest follows</option>
+                    <option value="createdAt.desc">Recently added</option>
+                    <option value="createdAt.asc">Oldest added</option>
+                    <option value="year.desc">Year descending</option>
+                    <option value="year.asc">Year ascending</option>
+                </select>
+            </div>
+
+            <div class="filter-field">
+                <label class="filter-label" for="year-input">Publication year</label>
+                <input type="number" id="year-input" min="1900" max="2100" placeholder="Any year">
+            </div>
+
+            <div class="filter-field">
+                <span class="filter-label">Authors</span>
+                <div class="autocomplete" data-key="authors[]">
+                    <input type="text" placeholder="Search authors..." autocomplete="off">
+                    <div class="autocomplete-results"></div>
+                </div>
+                <div class="chip-list" id="authors-selected"></div>
+            </div>
+
+            <div class="filter-field">
+                <span class="filter-label">Artists</span>
+                <div class="autocomplete" data-key="artists[]">
+                    <input type="text" placeholder="Search artists..." autocomplete="off">
+                    <div class="autocomplete-results"></div>
+                </div>
+                <div class="chip-list" id="artists-selected"></div>
+            </div>
+
+            <div class="filter-field">
+                <span class="filter-label">Content rating</span>
+                <div class="chip-list" data-key="contentRating[]"></div>
+            </div>
+
+            <div class="filter-field">
+                <span class="filter-label">Magazine demographic</span>
+                <div class="chip-list" data-key="publicationDemographic[]"></div>
+            </div>
+
+            <div class="filter-field">
+                <span class="filter-label">Publication status</span>
+                <div class="chip-list" data-key="status[]"></div>
+            </div>
+
+            <div class="filter-field">
+                <span class="filter-label">Original language</span>
+                <div class="chip-list" data-key="originalLanguage[]"></div>
+            </div>
+
+            <div class="filter-field">
+                <span class="filter-label">Translated to</span>
+                <div class="chip-list" data-key="availableTranslatedLanguage[]"></div>
+            </div>
+
+            <div class="filter-field">
+                <span class="filter-label">Other</span>
+                <label class="checkbox-row">
+                    <input type="checkbox" id="has-chapters">
+                    Has available chapters
+                </label>
+            </div>
+        </div>
+
+        <div class="tags-section">
+            <div class="tags-header">
+                <span class="filter-label">Tags</span>
+                <label>Inclusion
+                    <select id="included-mode">
+                        <option value="AND">All (AND)</option>
+                        <option value="OR">Any (OR)</option>
+                    </select>
+                </label>
+                <label>Exclusion
+                    <select id="excluded-mode">
+                        <option value="OR">Any (OR)</option>
+                        <option value="AND">All (AND)</option>
+                    </select>
+                </label>
+                <input type="text" id="tag-filter" placeholder="Filter tags..." autocomplete="off">
+            </div>
+            <p class="tags-hint">Click a tag once to include it, twice to exclude it and a third time to reset it.</p>
+            <div id="tag-groups">
+                <div class="state"><div class="loading-spinner"></div></div>
+            </div>
+        </div>
+
+        <div class="filter-actions">
+            <button type="button" class="button button-secondary" id="reset-filters">Reset filters</button>
+            <button type="button" class="button button-primary" id="apply-filters">Search</button>
+        </div>
+    </section>
+
+    <div class="active-filters chip-list" id="active-filters"></div>
+
+    <div class="results-header">
+        <span class="results-count" id="results-count"></span>
+        <div class="view-toggle">
+            <button class="button button-secondary" data-view="list"><svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#list"></use></svg>List</button>
+            <button class="button button-secondary" data-view="grid"><svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#grid"></use></svg>Grid</button>
+        </div>
+    </div>
+
+    <div class="results list" id="results"></div>
+    <nav class="pagination" id="pagination"></nav>
+</main>
+
+<script>
+    const PAGE_SIZE = 32;
+    // MangaDex refuses to return anything past the 10 000th result
+    const MAX_RESULTS = 10000;
+    const DEFAULT_CONTENT_RATING = {{ content_rating | tojson }};
+
+    const CHIP_OPTIONS = {
+        "contentRating[]": {safe: "Safe", suggestive: "Suggestive", erotica: "Erotica", pornographic: "Pornographic"},
+        "publicationDemographic[]": {shounen: "Shounen", shoujo: "Shoujo", seinen: "Seinen", josei: "Josei", none: "None"},
+        "status[]": {ongoing: "Ongoing", completed: "Completed", hiatus: "Hiatus", cancelled: "Cancelled"},
+    };
+    const LANGUAGES = {
+        ja: "Japanese", ko: "Korean", zh: "Chinese", "zh-hk": "Chinese (HK)", en: "English", fr: "French",
+        es: "Spanish", "es-la": "Spanish (LATAM)", "pt-br": "Portuguese (BR)", ru: "Russian", de: "German",
+        it: "Italian", pl: "Polish", id: "Indonesian", vi: "Vietnamese", th: "Thai", tr: "Turkish",
+    };
+    CHIP_OPTIONS["originalLanguage[]"] = LANGUAGES;
+    CHIP_OPTIONS["availableTranslatedLanguage[]"] = LANGUAGES;
+
+    const SET_KEYS = Object.keys(CHIP_OPTIONS);
+    const PEOPLE_KEYS = ["authors[]", "artists[]"];
+
+    // Author ids are kept in the url, names are remembered here so a reload can still show them
+    const peopleNames = storageGet("searchPeopleNames", {});
+
+    // ---------- state <-> url ----------
+
+    function emptyState() {
+        const state = {
+            title: "",
+            order: "",
+            year: "",
+            hasAvailableChapters: false,
+            includedTagsMode: "AND",
+            excludedTagsMode: "OR",
+            includedTags: new Set(),
+            excludedTags: new Set(),
+            page: 1,
+        };
+        for (const key of [...SET_KEYS, ...PEOPLE_KEYS]) state[key] = new Set();
+        state["contentRating[]"] = new Set(DEFAULT_CONTENT_RATING);
+        return state;
+    }
+
+    function stateFromUrl() {
+        const params = new URLSearchParams(window.location.search);
+        const state = emptyState();
+        state.title = params.get("title") || "";
+        state.order = params.get("order") || "";
+        state.year = params.get("year") || "";
+        state.hasAvailableChapters = params.get("hasAvailableChapters") === "1";
+        state.includedTagsMode = params.get("includedTagsMode") || "AND";
+        state.excludedTagsMode = params.get("excludedTagsMode") || "OR";
+        state.includedTags = new Set(params.getAll("includedTags[]"));
+        state.excludedTags = new Set(params.getAll("excludedTags[]"));
+        state.page = Math.max(1, parseInt(params.get("page")) || 1);
+        for (const key of [...SET_KEYS, ...PEOPLE_KEYS]) {
+            if (params.has(key)) state[key] = new Set(params.getAll(key));
+        }
+        return state;
+    }
+
+    // Params shared by the page url and the api request
+    function stateToParams(state) {
+        const params = new URLSearchParams();
+        if (state.title) params.set("title", state.title);
+        if (state.order) params.set("order", state.order);
+        if (state.year) params.set("year", state.year);
+        if (state.hasAvailableChapters) params.set("hasAvailableChapters", "1");
+        if (state.includedTags.size) params.set("includedTagsMode", state.includedTagsMode);
+        if (state.excludedTags.size) params.set("excludedTagsMode", state.excludedTagsMode);
+        state.includedTags.forEach(id => params.append("includedTags[]", id));
+        state.excludedTags.forEach(id => params.append("excludedTags[]", id));
+        for (const key of [...SET_KEYS, ...PEOPLE_KEYS]) {
+            state[key].forEach(value => params.append(key, value));
+        }
+        return params;
+    }
+
+    function apiParams(state) {
+        const params = stateToParams(state);
+        if (!state.order) params.set("order", state.title ? "relevance.desc" : "followedCount.desc");
+        params.set("limit", PAGE_SIZE);
+        params.set("offset", (state.page - 1) * PAGE_SIZE);
+        return params;
+    }
+
+    let state = stateFromUrl();
+    let tagNames = {};
+
+    // ---------- filter controls ----------
+
+    const $ = id => document.getElementById(id);
+
+    function makeChip(label, className, onClick) {
+        const chip = document.createElement("span");
+        chip.className = "chip " + className;
+        chip.textContent = label;
+        chip.onclick = onClick;
+        return chip;
+    }
+
+    function renderChipGroups() {
+        document.querySelectorAll(".filters .chip-list[data-key]").forEach(list => {
+            const key = list.dataset.key;
+            list.replaceChildren(...Object.entries(CHIP_OPTIONS[key]).map(([value, label]) =>
+                makeChip(label, state[key].has(value) ? "selected" : "", () => {
+                    state[key].has(value) ? state[key].delete(value) : state[key].add(value);
+                    renderFilters();
+                })
+            ));
+        });
+    }
+
+    function renderPeople() {
+        for (const key of PEOPLE_KEYS) {
+            const list = $(key === "authors[]" ? "authors-selected" : "artists-selected");
+            list.replaceChildren(...[...state[key]].map(id =>
+                makeChip(peopleNames[id] || "Unknown", "selected removable", () => {
+                    state[key].delete(id);
+                    renderFilters();
+                })
+            ));
+        }
+    }
+
+    function tagClass(id) {
+        if (state.includedTags.has(id)) return "include";
+        if (state.excludedTags.has(id)) return "exclude";
+        return "";
+    }
+
+    function cycleTag(id) {
+        if (state.includedTags.has(id)) {
+            state.includedTags.delete(id);
+            state.excludedTags.add(id);
+        } else if (state.excludedTags.has(id)) {
+            state.excludedTags.delete(id);
+        } else {
+            state.includedTags.add(id);
+        }
+        renderFilters();
+    }
+
+    function renderTags() {
+        const container = $("tag-groups");
+        if (!Object.keys(tagNames).length) return;
+        const filter = $("tag-filter").value.trim().toLowerCase();
+        container.querySelectorAll(".chip").forEach(chip => {
+            const id = chip.dataset.id;
+            chip.className = "chip " + tagClass(id);
+            chip.hidden = filter && !tagNames[id].toLowerCase().includes(filter);
+        });
+        container.querySelectorAll(".tag-group").forEach(group => {
+            group.hidden = ![...group.querySelectorAll(".chip")].some(chip => !chip.hidden);
+        });
+    }
+
+    function buildTags(groups) {
+        const container = $("tag-groups");
+        container.replaceChildren();
+        // MangaDex shows format and genre first, those are the most used
+        const order = ["format", "genre", "theme", "content"];
+        const groupNames = Object.keys(groups).sort((a, b) => order.indexOf(a) - order.indexOf(b));
+        for (const groupName of groupNames) {
+            const group = document.createElement("div");
+            group.className = "tag-group";
+            const title = document.createElement("div");
+            title.className = "tag-group-title";
+            title.textContent = groupName;
+            const list = document.createElement("div");
+            list.className = "chip-list";
+            for (const tag of groups[groupName]) {
+                tagNames[tag.id] = tag.name;
+                const chip = makeChip(tag.name, "", () => cycleTag(tag.id));
+                chip.dataset.id = tag.id;
+                list.appendChild(chip);
+            }
+            group.append(title, list);
+            container.appendChild(group);
+        }
+    }
+
+    function activeFilterCount() {
+        let count = state.includedTags.size + state.excludedTags.size;
+        for (const key of [...SET_KEYS, ...PEOPLE_KEYS]) {
+            if (key !== "contentRating[]") count += state[key].size;
+        }
+        if (state.year) count++;
+        if (state.hasAvailableChapters) count++;
+        return count;
+    }
+
+    function renderActiveFilters() {
+        const chips = [];
+        const tagChip = (id, kind, set) => makeChip(tagNames[id] || "Tag", kind + " removable", () => {
+            set.delete(id);
+            renderFilters();
+            runSearch();
+        });
+        state.includedTags.forEach(id => chips.push(tagChip(id, "include", state.includedTags)));
+        state.excludedTags.forEach(id => chips.push(tagChip(id, "exclude", state.excludedTags)));
+        $("active-filters").replaceChildren(...chips);
+    }
+
+    // Syncs every control with `state`
+    function renderFilters() {
+        $("title-input").value = state.title;
+        $("order-select").value = state.order;
+        $("year-input").value = state.year;
+        $("has-chapters").checked = state.hasAvailableChapters;
+        $("included-mode").value = state.includedTagsMode;
+        $("excluded-mode").value = state.excludedTagsMode;
+        renderChipGroups();
+        renderPeople();
+        renderTags();
+        renderActiveFilters();
+        $("filter-count").textContent = activeFilterCount() || "";
+    }
+
+    // Plain inputs write to state as they change
+    $("title-input").oninput = e => state.title = e.target.value.trim();
+    $("order-select").onchange = e => state.order = e.target.value;
+    $("year-input").oninput = e => state.year = e.target.value;
+    $("has-chapters").onchange = e => {
+        state.hasAvailableChapters = e.target.checked;
+        renderFilters();
+    };
+    $("included-mode").onchange = e => state.includedTagsMode = e.target.value;
+    $("excluded-mode").onchange = e => state.excludedTagsMode = e.target.value;
+    $("tag-filter").oninput = renderTags;
+
+    $("filter-toggle").onclick = () => {
+        const filters = $("filters");
+        filters.hidden = !filters.hidden;
+        storageSet("searchFiltersOpen", !filters.hidden);
+    };
+    $("filters").hidden = !storageGet("searchFiltersOpen", false);
+
+    $("reset-filters").onclick = () => {
+        const title = state.title;
+        state = emptyState();
+        state.title = title;
+        renderFilters();
+    };
+
+    $("search-form").onsubmit = e => {
+        e.preventDefault();
+        state.page = 1;
+        runSearch();
+    };
+    $("apply-filters").onclick = () => {
+        state.page = 1;
+        runSearch();
+    };
+
+    // ---------- author / artist autocomplete ----------
+
+    document.querySelectorAll(".autocomplete").forEach(box => {
+        const key = box.dataset.key;
+        const input = box.querySelector("input");
+        const results = box.querySelector(".autocomplete-results");
+        let timeout = null;
+        let requestId = 0;
+
+        input.oninput = () => {
+            clearTimeout(timeout);
+            const name = input.value.trim();
+            if (name.length < 2) {
+                results.replaceChildren();
+                return;
+            }
+            timeout = setTimeout(async () => {
+                const id = ++requestId;
+                let authors = [];
+                try {
+                    const response = await fetch("/api/search/authors?name=" + encodeURIComponent(name));
+                    authors = response.ok ? await response.json() : [];
+                } catch (e) {
+                    console.error("Author search failed", e);
+                }
+                if (id !== requestId) return;  // a newer search already started
+                if (!authors.length) {
+                    const empty = document.createElement("div");
+                    empty.className = "autocomplete-empty";
+                    empty.textContent = "No one found";
+                    results.replaceChildren(empty);
+                    return;
+                }
+                results.replaceChildren(...authors.map(author => {
+                    const item = document.createElement("div");
+                    item.className = "autocomplete-item";
+                    item.textContent = author.name;
+                    item.onclick = () => {
+                        peopleNames[author.id] = author.name;
+                        storageSet("searchPeopleNames", peopleNames);
+                        state[key].add(author.id);
+                        input.value = "";
+                        results.replaceChildren();
+                        renderFilters();
+                    };
+                    return item;
+                }));
+            }, 300);
+        };
+    });
+
+    document.addEventListener("click", e => {
+        document.querySelectorAll(".autocomplete").forEach(box => {
+            if (!box.contains(e.target)) box.querySelector(".autocomplete-results").replaceChildren();
+        });
+    });
+
+    // ---------- results ----------
+
+    let view = storageGet("searchView", "list");
+
+    function setView(newView) {
+        view = newView;
+        $("results").className = "results " + view;
+        document.querySelectorAll(".view-toggle .button").forEach(button => {
+            button.classList.toggle("active", button.dataset.view === view);
+        });
+        storageSet("searchView", view);
+    }
+
+    document.querySelectorAll(".view-toggle .button").forEach(button => {
+        button.onclick = () => setView(button.dataset.view);
+    });
+    setView(view);
+
+    function showState(iconName, text) {
+        const box = document.createElement("div");
+        box.className = "state";
+        if (iconName) {
+            box.appendChild(icon(iconName, "icon-lg"));
+        } else {
+            const spinner = document.createElement("div");
+            spinner.className = "loading-spinner";
+            box.appendChild(spinner);
+        }
+        const textElem = document.createElement("div");
+        textElem.textContent = text;
+        box.appendChild(textElem);
+        $("results").replaceChildren(box);
+    }
+
+    // Descriptions are markdown, results show them as plain text
+    function plainDescription(text) {
+        if (!text) return "No description available.";
+        return text
+            .split(/\n-{3,}\n/)[0]
+            .replace(/\[([^\]]*)]\([^)]*\)/g, "$1")
+            .replace(/[*_~`>#]+/g, "")
+            .replace(/\s+/g, " ")
+            .trim();
+    }
+
+    function capitalize(text) {
+        return text.charAt(0).toUpperCase() + text.slice(1);
+    }
+
+    function resultCard(manga) {
+        const attrs = manga.attributes;
+        const card = el("a", "result-card");
+        card.href = "/manga/" + manga.id + "?from=" + encodeURIComponent(window.location.pathname + window.location.search);
+
+        const cover = el("div", "result-cover");
+        const img = document.createElement("img");
+        img.src = coverUrl(manga.id);
+        img.alt = "";
+        img.loading = "lazy";
+        img.onerror = () => img.remove();
+        cover.appendChild(img);
+
+        const body = el("div", "result-body");
+        body.appendChild(el("div", "result-title", attrs.title || "Untitled"));
+
+        const meta = el("div", "result-meta");
+        if (attrs.status) {
+            const status = el("span", "status-" + attrs.status);
+            status.append(el("span", "status-dot"), capitalize(attrs.status));
+            meta.appendChild(status);
+        }
+        if (attrs.year) meta.appendChild(el("span", "", attrs.year));
+        if (attrs.publicationDemographic) meta.appendChild(el("span", "", capitalize(attrs.publicationDemographic)));
+        if (attrs.contentRating && attrs.contentRating !== "safe") {
+            meta.appendChild(el("span", "rating-badge rating-" + attrs.contentRating, attrs.contentRating));
+        }
+        body.appendChild(meta);
+
+        const people = [...new Set([...attrs.authors, ...attrs.artists].map(person => person.name))];
+        if (people.length) body.appendChild(el("div", "result-authors", people.join(", ")));
+
+        const tags = el("div", "result-tags");
+        attrs.tags
+            .filter(tag => tag.attributes.group !== "content")
+            .slice(0, 8)
+            .forEach(tag => tags.appendChild(el("span", "result-tag", tag.attributes.name)));
+        body.appendChild(tags);
+
+        body.appendChild(el("div", "result-description", plainDescription(attrs.description)));
+
+        card.append(cover, body);
+        return card;
+    }
+
+    function pageButton(label, page, disabled, active) {
+        // label is page number text or an icon
+        const button = el("button", "button button-secondary" + (active ? " active" : ""));
+        button.append(label);
+        button.disabled = disabled;
+        button.onclick = () => {
+            state.page = page;
+            runSearch();
+            window.scrollTo({top: 0, behavior: "smooth"});
+        };
+        return button;
+    }
+
+    function renderPagination(total) {
+        const pagination = $("pagination");
+        const pages = Math.ceil(Math.min(total, MAX_RESULTS) / PAGE_SIZE);
+        if (pages <= 1) {
+            pagination.replaceChildren();
+            return;
+        }
+        const current = state.page;
+        const items = [pageButton(icon("chevron-left"), current - 1, current === 1)];
+        // first, last and two pages around the current one
+        let last = 0;
+        for (let page = 1; page <= pages; page++) {
+            if (page !== 1 && page !== pages && Math.abs(page - current) > 2) continue;
+            if (page - last > 1) items.push(el("span", "ellipsis", "…"));
+            items.push(pageButton(String(page), page, false, page === current));
+            last = page;
+        }
+        items.push(pageButton(icon("chevron-right"), current + 1, current === pages));
+        pagination.replaceChildren(...items);
+    }
+
+    let searchId = 0;
+
+    async function runSearch(pushHistory = true) {
+        const query = stateToParams(state);
+        if (state.page > 1) query.set("page", state.page);
+        const url = "/search" + (query.toString() ? "?" + query : "");
+        if (pushHistory && url !== window.location.pathname + window.location.search) {
+            history.pushState(null, "", url);
+        }
+
+        renderActiveFilters();
+        $("filter-count").textContent = activeFilterCount() || "";
+        $("results-count").textContent = "";
+        $("pagination").replaceChildren();
+        showState(null, "Searching...");
+
+        const id = ++searchId;
+        let data;
+        try {
+            const response = await fetch("/api/search/advanced?" + apiParams(state));
+            data = await response.json();
+            if (!response.ok) throw new Error(data.response || response.statusText);
+        } catch (e) {
+            if (id !== searchId) return;
+            console.error("Search failed", e);
+            showState("alert", "Search failed. " + e.message);
+            return;
+        }
+        if (id !== searchId) return;  // a newer search already started
+
+        $("results-count").textContent = `${data.total.toLocaleString()} result${data.total === 1 ? "" : "s"}`;
+        if (!data.data.length) {
+            showState("search", "No manga matches these filters");
+            return;
+        }
+        $("results").replaceChildren(...data.data.map(resultCard));
+        renderPagination(data.total);
+    }
+
+    window.addEventListener("popstate", () => {
+        state = stateFromUrl();
+        renderFilters();
+        runSearch(false);
+    });
+
+    // ---------- init ----------
+
+    renderFilters();
+    runSearch(false);
+
+    fetch("/api/manga/tags")
+        .then(response => response.json())
+        .then(groups => {
+            if (groups.status === "error") throw new Error(groups.response);
+            buildTags(groups);
+            renderFilters();
+        })
+        .catch(e => {
+            console.error("Could not load tags", e);
+            $("tag-groups").replaceChildren(el("div", "state", "Could not load tags"));
+        });
+</script>
+</body>
+</html>

@@ -1,72 +1,40 @@
 /* updates.html — page-specific styles. Shared reset, theme variables and body defaults live in base.css. */
 
-/* This page uses a different shadow strength than the base theme */
-:root[data-theme="dark"] {
-    --md-shadow: rgba(0, 0, 0, 0.5);
-}
-
 body {
-    color: var(--md-text);
     min-height: 100vh;
 }
 
-.header {
-    background-color: var(--md-surface);
-    border-bottom: 1px solid var(--md-border);
-    padding: 16px 0;
-    position: sticky;
-    top: 0;
-    z-index: 100;
-}
-
-.header-content {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 0 20px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
-
-.header-title {
-    font-size: 24px;
-    font-weight: 600;
-}
-
 .container {
-    max-width: 1200px;
+    max-width: 1000px;
     margin: 0 auto;
-    padding: 24px 20px;
+    padding: 24px 24px 48px;
 }
 
+/* ---------- One manga with its new chapters ---------- */
 .manga-update {
     background-color: var(--md-surface);
     border: 1px solid var(--md-border);
-    border-radius: 6px;
-    margin-bottom: 16px;
+    border-radius: var(--md-radius);
+    margin-bottom: 14px;
     overflow: hidden;
-    transition: border-color 0.2s;
-}
-
-.manga-update:hover {
-    border-color: var(--md-accent);
 }
 
 .manga-header {
     display: flex;
-    gap: 16px;
-    padding: 16px;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 14px;
     border-bottom: 1px solid var(--md-border);
     cursor: pointer;
 }
 
 .manga-cover {
-    width: 80px;
-    height: 112px;
+    width: 52px;
+    height: 74px;
     flex-shrink: 0;
-    border-radius: 4px;
+    border-radius: 3px;
     object-fit: cover;
-    background-color: var(--md-surface-hover);
+    background-color: var(--md-bg);
 }
 
 .manga-info {
@@ -74,70 +42,59 @@ body {
     min-width: 0;
 }
 
-.download-btn {
-    padding: 6px 12px;
-    background-color: transparent;
-    color: var(--md-accent);
-    border: 1px solid var(--md-accent);
-    border-radius: 20px; /* Pill shape */
-    cursor: pointer;
-    font-size: 12px;
-    font-weight: 600;
-    transition: all 0.2s ease;
-    flex-shrink: 0;
-    white-space: nowrap;
-    align-self: center; /* Centers it vertically in the flex row */
-}
-
-.download-btn:hover {
-    background-color: var(--md-accent);
-    color: white;
-    transform: translateY(-1px);
-    box-shadow: 0 2px 8px var(--md-shadow);
-}
-
-.download-btn:active {
-    transform: translateY(0);
-}
-
 .manga-title {
-    font-size: 18px;
+    display: block;
+    font-size: 16px;
     font-weight: 600;
-    margin-bottom: 8px;
+    margin-bottom: 4px;
     color: var(--md-text);
     text-decoration: none;
-    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .manga-title:hover {
-    color: var(--md-accent);
+    text-decoration: underline;
 }
 
 .manga-stats {
     display: flex;
-    gap: 16px;
+    gap: 12px;
     font-size: 13px;
     color: var(--md-text-secondary);
 }
 
-.chapters-list {
-    max-height: 0;
-    overflow: hidden;
-    transition: max-height 0.3s ease;
+.manga-stats span + span::before {
+    content: "";
+    display: inline-block;
+    width: 3px;
+    height: 3px;
+    margin-right: 12px;
+    border-radius: 50%;
+    background-color: var(--md-text-muted);
+    vertical-align: middle;
 }
 
-.chapters-list.expanded {
-    max-height: 2000px;
+.download-btn {
+    flex-shrink: 0;
+    padding: 5px 10px;
+    font-size: 13px;
+}
+
+/* ---------- Chapters ---------- */
+/* collapsed lists show the first three chapters */
+.chapters-list:not(.expanded) .chapter-item:nth-child(n + 4) {
+    display: none;
 }
 
 .chapter-item {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 12px 16px;
+    gap: 12px;
+    padding: 9px 14px;
     border-bottom: 1px solid var(--md-border);
-    transition: background-color 0.2s;
-    cursor: pointer;
     text-decoration: none;
     color: var(--md-text);
 }
@@ -159,15 +116,14 @@ body {
 }
 
 .chapter-flag {
-    width: 24px;
-    height: 18px;
-    background-color: var(--md-border);
-    border-radius: 2px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    min-width: 26px;
+    padding: 1px 4px;
+    border: 1px solid var(--md-border);
+    border-radius: 3px;
+    text-align: center;
     font-size: 10px;
     font-weight: 600;
+    color: var(--md-text-secondary);
     flex-shrink: 0;
 }
 
@@ -177,26 +133,20 @@ body {
 }
 
 .chapter-title-line {
-    font-weight: 500;
     font-size: 14px;
-    margin-bottom: 4px;
+    font-weight: 500;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
 }
 
 .chapter-meta {
     font-size: 12px;
     color: var(--md-text-secondary);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 .chapter-right {
-    display: flex;
-    gap: 12px;
-    align-items: center;
     color: var(--md-text-secondary);
     font-size: 12px;
     flex-shrink: 0;
@@ -206,25 +156,46 @@ body {
     display: flex;
     align-items: center;
     gap: 4px;
+    font-variant-numeric: tabular-nums;
+}
+
+.chapter-pages .icon {
+    width: 13px;
+    height: 13px;
+    color: var(--md-text-muted);
 }
 
 .expand-btn {
     display: flex;
     justify-content: center;
     align-items: center;
+    gap: 4px;
+    width: 100%;
     padding: 8px;
     background-color: transparent;
     border: none;
-    color: var(--md-accent);
+    border-top: 1px solid var(--md-border);
+    color: var(--md-text-secondary);
     cursor: pointer;
     font-size: 13px;
-    font-weight: 500;
-    width: 100%;
-    transition: background-color 0.2s;
 }
 
 .expand-btn:hover {
+    color: var(--md-text);
     background-color: var(--md-surface-hover);
+}
+
+.expand-btn .icon {
+    transition: transform 0.2s ease;
+}
+
+.expand-btn.expanded .icon {
+    transform: rotate(180deg);
+}
+
+/* ---------- Pagination ---------- */
+.pagination[hidden] {
+    display: none;
 }
 
 .pagination {
@@ -232,97 +203,78 @@ body {
     justify-content: center;
     align-items: center;
     gap: 12px;
-    margin-top: 32px;
-    padding: 20px;
+    margin-top: 28px;
 }
 
 .page-btn {
-    padding: 8px 16px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 7px 12px;
     background-color: var(--md-surface);
     color: var(--md-text);
     border: 1px solid var(--md-border);
-    border-radius: 4px;
+    border-radius: var(--md-radius-sm);
     cursor: pointer;
     font-size: 14px;
     font-weight: 500;
-    transition: all 0.2s;
+    transition: background-color 0.15s, border-color 0.15s;
 }
 
 .page-btn:hover:not(:disabled) {
     background-color: var(--md-surface-hover);
-    border-color: var(--md-accent);
+    border-color: var(--md-border-strong);
 }
 
 .page-btn:disabled {
     opacity: 0.4;
-    cursor: not-allowed;
+    cursor: default;
 }
 
 .page-number {
-    padding: 8px 16px;
-    font-size: 14px;
-    font-weight: 500;
-    color: var(--md-text);
+    font-size: 13px;
+    color: var(--md-text-secondary);
+    font-variant-numeric: tabular-nums;
 }
 
+/* ---------- States ---------- */
 .loading {
     text-align: center;
-    padding: 40px;
+    padding: 48px 16px;
     color: var(--md-text-secondary);
 }
 
 .loading-spinner {
-    width: 40px;
-    height: 40px;
-    border: 4px solid var(--md-border);
-    border-top-color: var(--md-accent);
+    width: 28px;
+    height: 28px;
+    border: 2px solid var(--md-border);
+    border-top-color: var(--md-text-secondary);
     border-radius: 50%;
     animation: spin 0.8s linear infinite;
-    margin: 0 auto 16px;
+    margin: 0 auto 12px;
 }
 
 @media (max-width: 768px) {
-    .header-content {
-        padding: 0 16px;
-    }
-
     .container {
-        padding: 16px;
-    }
-
-    .manga-header {
-        padding: 12px;
+        padding: 16px 16px 32px;
     }
 
     .manga-cover {
-        width: 60px;
-        height: 84px;
+        width: 44px;
+        height: 62px;
     }
 
     .manga-title {
-        font-size: 16px;
-    }
-
-    .manga-stats {
-        flex-direction: column;
-        gap: 4px;
+        font-size: 15px;
     }
 
     .download-btn {
-        width: auto;      /* Prevents full-width on mobile */
-        margin-top: 0;     /* Keeps it aligned with the header */
-        padding: 4px 10px; /* Slightly smaller on mobile */
-        font-size: 11px;
+        font-size: 0;
+        gap: 0;
+        padding: 7px;
     }
+}
 
-    .chapter-item {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 8px;
-    }
-
-    .chapter-right {
-        width: 100%;
-        justify-content: flex-end;
-    }
+.loading a {
+    color: var(--md-accent);
 }

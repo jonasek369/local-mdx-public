@@ -9,17 +9,11 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/nav.css') }}">
 </head>
 <body>
+<script src="{{ url_for('static', filename='js/common.js') }}"></script>
 <script src="{{ url_for('static', filename='js/login.js') }}"></script>
 <!-- Navbar -->
 <div class="navbar">
-    <div class="nav-left">
-        <div class="logo" onClick="window.location.href='/'">LMDX</div>
-        <button onClick="window.location.href ='/downloader/manager';" class="button button-secondary">Download
-            Manager
-        </button>
-        <button onClick="window.location.href ='/library';" class="button button-secondary">Library</button>
-        <button onClick="window.location.href ='/updates';" class="button button-secondary">Updates</button>
-    </div>
+    {% include "partials/nav-links.html" %}
     <div class="nav-middle">
         <h1>Download Manager</h1>
     </div>
@@ -28,174 +22,146 @@
             <span class="status-dot" id="status-dot"></span>
             <span id="downloader-state">Ready</span>
         </div>
-        {% block content %}
-            {% if login == 1 %}
-                <button id="login-button" class="button button-secondary">{{ name }}</button>
-            {% else %}
-                <button id="login-button" onClick="window.location.href = '/auth"
-                        class="button button-secondary">Login
-                </button>
-            {% endif %}
-        {% endblock content %}
+        {% include "partials/login-button.html" %}
     </div>
 </div>
 
 <div class="container">
-    <!-- Queue Section -->
     <div class="section">
         <div class="section-header">
-            <h2 class="section-title">Queue</h2>
+            <h2 class="section-title">Currently Downloading</h2>
             <div class="controls">
-                <button onclick="start_download()" class="button">Start Download</button>
-                <button onclick="stop_download()" class="button button-secondary">Stop Download</button>
+                <button onclick="start_download()" class="button button-primary"><svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#play"></use></svg>Start</button>
+                <button onclick="stop_download()" class="button button-secondary"><svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#stop"></use></svg>Stop</button>
             </div>
         </div>
-        <div id="queue" class="card">
-            <div class="table-header">
-                <div>Title</div>
-                <div>Actions</div>
-            </div>
-            <div class="empty-state">No items in queue</div>
+        <div id="currently-working-on" class="card">
+            <div class="empty-state">No active downloads</div>
         </div>
     </div>
 
-
-    <!-- Currently Downloading Section -->
     <div class="section">
-        <h2 class="section-title">Currently Downloading</h2>
-        <div id="currently-working-on" class="card">
-            <div class="empty-state">No active downloads</div>
+        <div class="section-header">
+            <h2 class="section-title">Queue <span class="queue-count" id="queue-count"></span></h2>
+        </div>
+        <div id="queue" class="card">
+            <div class="empty-state">No items in queue</div>
         </div>
     </div>
 </div>
 
 <script>
-    window.token = '{{ token }}';
+    const queueElem = document.getElementById("queue");
+    const workingOnElem = document.getElementById("currently-working-on");
+    const stateText = document.getElementById("downloader-state");
+    const statusDot = document.getElementById("status-dot");
+
+    const STATES = {
+        DOWNLOADING: {text: "Downloading", dot: ""},
+        AWAITING: {text: "Waiting", dot: "paused"},
+        STARTING: {text: "Starting", dot: "paused"},
+        RATELIMITED: {text: "Ratelimited", dot: "rate-limited"},
+        OFF: {text: "Stopped", dot: "paused"},
+    };
 
     function start_download() {
-        fetch("/downloader/start")
+        fetch("/downloader/start");
     }
 
     function stop_download() {
-        fetch("/downloader/stop")
+        fetch("/downloader/stop");
     }
 
-    function update_state(data) {
-        const queue = document.getElementById("queue");
+    function queueAction(url, muuid) {
+        postJson(url, {identifier: muuid}).catch(e => alert("Action failed: " + e.message));
+    }
 
-        // TODO: Dont remove all the cells
-        while (queue.firstChild) {
-            queue.removeChild(queue.firstChild);
-        }
+    function emptyState(text) {
+        return el("div", "empty-state", text);
+    }
 
-        // Add header
-        const headerDiv = document.createElement("div");
-        headerDiv.className = "table-header";
-        headerDiv.innerHTML = `
-            <div>Title</div>
-            <div>Actions</div>
-        `;
-        queue.appendChild(headerDiv);
-
-        if (Object.keys(data.queue).length === 0) {
-            const emptyDiv = document.createElement("div");
-            emptyDiv.className = "empty-state";
-            emptyDiv.textContent = "No items in queue";
-            queue.appendChild(emptyDiv);
-        } else {
-            Object.keys(data.queue).forEach((key, index) => {
-                const EntryDiv = document.createElement("div");
-                EntryDiv.className = "row";
-
-                const EntryText = document.createElement("div");
-                EntryText.className = "cell cell-title";
-                EntryText.innerHTML = data.queue[key]
-
-                const ActionsCell = document.createElement("div");
-                ActionsCell.className = "cell cell-actions";
-
-                const PushToTopButton = document.createElement("button");
-                PushToTopButton.className = "button button-small button-success";
-                PushToTopButton.innerHTML = "↑ Push to top";
-                PushToTopButton.addEventListener("click", function () {
-                    fetch("/downloader/push-to-top", {method: "POST", body: JSON.stringify({"identifier": key})});
-                });
-
-                const RemoveButton = document.createElement("button");
-                RemoveButton.className = "button button-small button-danger";
-                RemoveButton.innerHTML = "Remove";
-                RemoveButton.addEventListener("click", function () {
-                    fetch("/downloader/pop-job", {method: "POST", body: JSON.stringify({"identifier": key})});
-                });
-
-                ActionsCell.appendChild(PushToTopButton);
-                ActionsCell.appendChild(RemoveButton);
-
-                EntryDiv.appendChild(EntryText);
-                EntryDiv.appendChild(ActionsCell);
-                queue.append(EntryDiv);
-            });
-        }
-
-        const divUpdates = document.getElementById("currently-working-on");
-        while (divUpdates.firstChild) {
-            divUpdates.removeChild(divUpdates.firstChild);
-        }
-
-
-        const divRow = document.createElement("div");
-        divRow.className = "row";
-
-        const stateText = document.getElementById("downloader-state");
-        const statusDot = document.getElementById("status-dot");
-
-        statusDot.classList.remove('paused', 'rate-limited');
-
-
-        if (data.state === "DOWNLOADING") {
-            stateText.innerHTML = "Downloading";
-        } else if (data.state === "Awaiting") {
-            stateText.innerHTML = "Waiting";
-            statusDot.classList.add('paused');
-        } else if (data.state === "RATELIMITED") {
-            stateText.innerHTML = "Ratelimited";
-            statusDot.classList.add('rate-limited');
-        } else {
-            stateText.innerHTML = "Ready";
-        }
-
-        if (data.currently_working_on == null) {
-            const emptyDiv = document.createElement("div");
-            emptyDiv.className = "empty-state";
-            emptyDiv.textContent = "No active downloads";
-            divUpdates.appendChild(emptyDiv);
+    function renderQueue(queue) {
+        const entries = Object.entries(queue);
+        document.getElementById("queue-count").textContent = entries.length || "";
+        if (entries.length === 0) {
+            queueElem.replaceChildren(emptyState("No items in queue"));
             return;
         }
-        const a = document.createElement("div");
-        a.className = "cell download-info"
-        a.id = "cwo"
-        let chapter_perc = Math.round((100 * data.currently_working_on.chapter_status[0]) / data.currently_working_on.chapter_status[1]);
-        a.innerHTML = `
-            <div class="download-title">${data.currently_working_on.title}</div>
-            <div class="progress-container">
-                <div class="progress-bar">
-                    <div class="progress-fill" style="width: ${chapter_perc}%"></div>
-                </div>
-                <div class="progress-text">${chapter_perc}% complete</div>
-            </div>
-        `;
-        divRow.appendChild(a);
-        divUpdates.append(divRow);
+
+        const rows = entries.map(([muuid, title], index) => {
+            const row = el("div", "row");
+
+            const titleCell = el("div", "cell cell-title");
+            const link = el("a", "", title || muuid);
+            link.href = "/manga/" + muuid;
+            titleCell.append(el("span", "queue-position", index + 1), link);
+
+            const actions = el("div", "cell cell-actions");
+
+            const pushToTop = withIcon("button", "button button-small button-secondary", "arrow-up-to-line", "Move to top");
+            pushToTop.disabled = index === 0;
+            pushToTop.onclick = () => queueAction("/downloader/push-to-top", muuid);
+
+            const remove = withIcon("button", "button button-small button-secondary button-remove", "x", "Remove");
+            remove.onclick = () => queueAction("/downloader/pop-job", muuid);
+
+            actions.append(pushToTop, remove);
+            row.append(titleCell, actions);
+            return row;
+        });
+        queueElem.replaceChildren(...rows);
     }
 
+    function renderWorkingOn(workingOn) {
+        if (workingOn == null) {
+            workingOnElem.replaceChildren(emptyState("No active downloads"));
+            return;
+        }
+        const [done, total] = workingOn.chapter_status;
+        const percentage = total ? Math.round((100 * done) / total) : 0;
+
+        const info = el("div", "cell download-info");
+        const progress = el("div", "progress-container");
+        const bar = el("div", "progress-bar");
+        const fill = el("div", "progress-fill");
+        fill.style.width = percentage + "%";
+        bar.appendChild(fill);
+        const progressText = el("div", "progress-text");
+        progressText.append(el("span", "", `${done} of ${total} chapters`), el("span", "", `${percentage}%`));
+        progress.append(bar, progressText);
+
+        const titleLink = el("a", "download-title", workingOn.title || workingOn.id);
+        titleLink.href = "/manga/" + workingOn.id;
+        info.append(titleLink, progress);
+
+        const row = el("div", "row");
+        row.appendChild(info);
+        workingOnElem.replaceChildren(row);
+    }
+
+    function renderState(state) {
+        const {text, dot} = STATES[state] || {text: "Ready", dot: ""};
+        stateText.textContent = text;
+        statusDot.classList.remove("paused", "rate-limited");
+        if (dot) statusDot.classList.add(dot);
+    }
+
+    // The stream sends the whole state on every change. Only parts that changed are re-rendered,
+    // otherwise the queue buttons would be recreated on every progress update
+    let lastQueue = null;
+
+    function update_state(data) {
+        const queue = JSON.stringify(data.queue);
+        if (queue !== lastQueue) {
+            renderQueue(data.queue);
+            lastQueue = queue;
+        }
+        renderWorkingOn(data.currently_working_on);
+        renderState(data.state);
+    }
 
     const source = new EventSource("/downloader/stream");
-
-    source.onmessage = (event) => {
-        const data = JSON.parse(event.data);
-        update_state(data);
-    }
-
+    source.onmessage = event => update_state(JSON.parse(event.data));
 </script>
 </body>
 </html>

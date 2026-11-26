@@ -1,4 +1,6 @@
 @echo off
+REM Run from the folder containing this script so it works from any directory
+cd /d "%~dp0"
 SET VENV_DIR=venv
 
 IF NOT EXIST "%VENV_DIR%\Scripts\python.exe" (

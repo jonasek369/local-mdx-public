@@ -1,17 +1,29 @@
 <!DOCTYPE html>
-
+<html lang="en" data-theme="{{ 'dark' if darktheme else 'light' }}">
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<title>Config</title>
+	<title>Settings</title>
 	<link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
 	<link rel="stylesheet" href="{{ url_for('static', filename='css/config.css') }}">
+	<link rel="stylesheet" href="{{ url_for('static', filename='css/nav.css') }}">
+	<script src="{{ url_for('static', filename='js/common.js') }}"></script>
+	<script src="{{ url_for('static', filename='js/login.js') }}"></script>
 </head>
 
 <body>
 
+<div class="navbar">
+	{% include "partials/nav-links.html" %}
+	<div class="nav-middle">
+		<h1 class="page-title">Settings</h1>
+	</div>
+	<div class="nav-right">
+		{% include "partials/login-button.html" %}
+	</div>
+</div>
+
 <div class="main-content">
-	<h2 class="section-title">Settings</h2>
 
 	<div class="config-card">
 		<form id="configForm">
@@ -68,13 +80,13 @@
                         class="button button-secondary"
                         onclick="browseDatabaseLocation()"
                     >
-                        Browse...
+                        <svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#folder"></use></svg>Browse
                     </button>
                 </div>
             </div>
 
 			<div class="button-group">
-				<button type="submit" class="button">Save Changes</button>
+				<button type="submit" class="button button-primary">Save Changes</button>
 				<button type="button" class="button button-secondary" onclick="resetForm()">Reset to Defaults</button>
 			</div>
 		</form>
@@ -82,85 +94,89 @@
 </div>
 
 <script>
-	window.addEventListener('DOMContentLoaded', () => {
-		fetch("/config/data", {method: "GET"}).then(response => response.json()).then(settings => {
-            document.getElementById('cacheToken').checked = settings.cacheTokenToDisk === true;
-			document.getElementById('logLevel').value = settings.logLevel || 2;
-			document.getElementById('fileLogger').checked = settings.fileLogger === true;
-			document.getElementById('darkTheme').checked = settings.darkTheme === true;
-            document.getElementById('databaseLocation').value = settings.databasePath;
-		}).then(response => {
-            updateTheme();
-		});
-	});
+	const form = document.getElementById("configForm");
+	const submitButton = form.querySelector('button[type="submit"]');
+	const fields = {
+		cacheTokenToDisk: document.getElementById("cacheToken"),
+		logLevel: document.getElementById("logLevel"),
+		fileLogger: document.getElementById("fileLogger"),
+		darkTheme: document.getElementById("darkTheme"),
+		databasePath: document.getElementById("databaseLocation"),
+	};
 
-	document.getElementById('configForm').addEventListener('submit', (e) => {
-		e.preventDefault();
-
-		const settings = {
-			cacheTokenToDisk: document.getElementById('cacheToken').checked,
-			logLevel: parseInt(document.getElementById('logLevel').value),
-			fileLogger: document.getElementById('fileLogger').checked,
-			darkTheme: document.getElementById('darkTheme').checked,
-            databasePath: document.getElementById("databaseLocation").value
-		};
-
-        fetch("/config/data", {method: "POST", body: JSON.stringify(settings)})
-
-		// Show success feedback
-		const btn = e.target.querySelector('button[type="submit"]');
-		const originalText = btn.textContent;
-		btn.textContent = 'Saved!';
-		btn.style.backgroundColor = '#4caf50';
-
-		setTimeout(() => {
-			btn.textContent = originalText;
-			btn.style.backgroundColor = '';
-		}, 2000);
-	});
-
-	function resetForm() {
-		document.getElementById('cacheToken').checked = false;
-		document.getElementById('logLevel').value = 2;
-		document.getElementById('fileLogger').checked = false;
-		document.getElementById('darkTheme').checked = true;
+	function fillForm(settings) {
+		fields.cacheTokenToDisk.checked = settings.cacheTokenToDisk === true;
+		fields.logLevel.value = settings.logLevel || 2;
+		fields.fileLogger.checked = settings.fileLogger === true;
+		fields.darkTheme.checked = settings.darkTheme === true;
+		fields.databasePath.value = settings.databasePath;
 		updateTheme();
 	}
 
-	document.getElementById('darkTheme').addEventListener('change', updateTheme);
-
+	// Theme variables live in base.css, switching data-theme previews the theme before saving
 	function updateTheme() {
-		const isDark = document.getElementById('darkTheme').checked;
-		const root = document.documentElement;
+		document.documentElement.dataset.theme = fields.darkTheme.checked ? "dark" : "light";
+	}
 
-		if (isDark) {
-			root.style.setProperty('--md-bg', '#1a1a1a');
-			root.style.setProperty('--md-surface', '#242424');
-			root.style.setProperty('--md-surface-hover', '#2a2a2a');
-			root.style.setProperty('--md-border', '#3a3a3a');
-			root.style.setProperty('--md-text', '#e8e8e8');
-			root.style.setProperty('--md-text-secondary', '#a0a0a0');
-		} else {
-			root.style.setProperty('--md-bg', '#f5f5f5');
-			root.style.setProperty('--md-surface', '#ffffff');
-			root.style.setProperty('--md-surface-hover', '#f9f9f9');
-			root.style.setProperty('--md-border', '#e0e0e0');
-			root.style.setProperty('--md-text', '#1a1a1a');
-			root.style.setProperty('--md-text-secondary', '#666666');
+	function flashButton(text, color) {
+		const originalText = "Save Changes";
+		submitButton.textContent = text;
+		submitButton.style.backgroundColor = submitButton.style.borderColor = color;
+		setTimeout(() => {
+			submitButton.textContent = originalText;
+			submitButton.style.backgroundColor = submitButton.style.borderColor = "";
+		}, 2000);
+	}
+
+	form.addEventListener("submit", async event => {
+		event.preventDefault();
+		const logLevel = Math.min(Math.max(parseInt(fields.logLevel.value) || 1, 1), 7);
+		fields.logLevel.value = logLevel;
+
+		submitButton.disabled = true;
+		try {
+			await postJson("/config/data", {
+				cacheTokenToDisk: fields.cacheTokenToDisk.checked,
+				logLevel,
+				fileLogger: fields.fileLogger.checked,
+				darkTheme: fields.darkTheme.checked,
+				databasePath: fields.databasePath.value
+			});
+			flashButton("Saved", "var(--md-success)");
+		} catch (error) {
+			console.error("Could not save settings", error);
+			flashButton("Saving failed", "var(--md-danger)");
+		} finally {
+			submitButton.disabled = false;
+		}
+	});
+
+	// Database location is left as it is, resetting it would leave the current database behind
+	function resetForm() {
+		fields.cacheTokenToDisk.checked = false;
+		fields.logLevel.value = 2;
+		fields.fileLogger.checked = false;
+		fields.darkTheme.checked = true;
+		updateTheme();
+	}
+
+	fields.darkTheme.addEventListener("change", updateTheme);
+
+	async function browseDatabaseLocation() {
+		try {
+			const result = await requestJson("/config/select-database-folder", {method: "POST"});
+			if (result.path) fields.databasePath.value = result.path;
+		} catch (error) {
+			alert("Could not open folder picker: " + error.message);
 		}
 	}
 
-    async function browseDatabaseLocation() {
-        const response = await fetch("/config/select-database-folder", {
-            method: "POST"
-        });
-
-        const result = await response.json();
-
-        if (result.path) {
-            document.getElementById('databaseLocation').value = result.path;
-        }
-    }
+	requestJson("/config/data")
+		.then(fillForm)
+		.catch(error => {
+			console.error("Could not load settings", error);
+			flashButton("Could not load settings", "var(--md-danger)");
+		});
 </script>
 </body>
 

@@ -1,0 +1,8 @@
+{# Right end of the navbar: MangaDex credentials state (label filled in by js/login.js) and settings #}
+<a id="login-button" class="button button-secondary" href="/auth?from={{ request.path | urlencode }}">
+    <svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#key"></use></svg>
+    <span class="login-label">Login</span>
+</a>
+<a class="button button-secondary icon-only" href="/config" title="Settings">
+    <svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#settings"></use></svg>
+</a>

@@ -1,11 +1,9 @@
 import json
 import os
-from dataclasses import dataclass, asdict, fields
+from dataclasses import dataclass
 from typing import Optional, Callable, List
 
-from more_itertools.more import side_effect
-
-from rewrite.backend.utils import Logger, warning, error, info, settings_to_jsonable_dict
+from rewrite.backend.utils import Logger, warning, error, settings_to_jsonable_dict
 import keyring
 
 

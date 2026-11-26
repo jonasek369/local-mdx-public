@@ -1,10 +1,5 @@
 /* read.html — page-specific styles. Shared reset, theme variables and body defaults live in base.css. */
 
-/* This page uses a different shadow strength than the base theme */
-:root[data-theme="dark"] {
-    --md-shadow: rgba(0, 0, 0, 0.5);
-}
-
 body {
     margin: 0;
     padding: 0;
@@ -49,13 +44,17 @@ body.long-strip {
 }
 
 .back-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     color: var(--md-text);
     text-decoration: none;
     font-size: 14px;
     font-weight: 500;
-    padding: 8px 16px;
-    border-radius: 4px;
-    transition: background-color 0.2s;
+    padding: 6px 10px 6px 8px;
+    margin-left: -8px;
+    border-radius: var(--md-radius-sm);
+    transition: background-color 0.15s;
 }
 
 .back-btn:hover {
@@ -64,8 +63,10 @@ body.long-strip {
 
 .chapter-title {
     font-size: 14px;
-    color: var(--md-text);
+    color: var(--md-text-secondary);
     font-weight: 500;
+    padding-left: 12px;
+    border-left: 1px solid var(--md-border);
 }
 
 .page-nav {
@@ -84,18 +85,17 @@ body.long-strip .page-nav {
     color: var(--md-text);
     width: 32px;
     height: 32px;
-    border-radius: 4px;
+    border-radius: var(--md-radius-sm);
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    transition: all 0.2s;
-    font-size: 18px;
+    transition: background-color 0.15s, border-color 0.15s;
 }
 
 .nav-btn:hover:not(:disabled) {
     background-color: var(--md-surface-hover);
-    border-color: var(--md-accent);
+    border-color: var(--md-border-strong);
 }
 
 .nav-btn:disabled {
@@ -109,8 +109,9 @@ body.long-strip .page-nav {
     gap: 6px;
     background-color: var(--md-bg);
     border: 1px solid var(--md-border);
-    border-radius: 4px;
-    padding: 4px 10px;
+    border-radius: var(--md-radius-sm);
+    height: 32px;
+    padding: 0 10px;
     font-size: 13px;
     color: var(--md-text);
 }
@@ -123,6 +124,13 @@ body.long-strip .page-nav {
     text-align: center;
     font-size: 13px;
     font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    -moz-appearance: textfield;
+}
+
+.page-input::-webkit-inner-spin-button,
+.page-input::-webkit-outer-spin-button {
+    -webkit-appearance: none;
 }
 
 .page-input:focus {
@@ -131,24 +139,27 @@ body.long-strip .page-nav {
 
 .page-total {
     color: var(--md-text-secondary);
+    font-variant-numeric: tabular-nums;
 }
 
 .chapter-nav-btn {
     background-color: transparent;
     border: 1px solid var(--md-border);
     color: var(--md-text);
-    padding: 6px 12px;
-    border-radius: 4px;
+    padding: 6px 10px;
+    border-radius: var(--md-radius-sm);
     cursor: pointer;
-    transition: all 0.2s;
+    transition: background-color 0.15s, border-color 0.15s;
     font-size: 13px;
     font-weight: 500;
     display: none;
+    align-items: center;
+    gap: 4px;
 }
 
 .chapter-nav-btn:hover {
     background-color: var(--md-surface-hover);
-    border-color: var(--md-accent);
+    border-color: var(--md-border-strong);
 }
 
 /* Main content area */
@@ -165,7 +176,7 @@ body.long-strip .page-nav {
 }
 
 .page-container {
-    max-width: 100%;
+    width: 100%;
     display: flex;
     justify-content: center;
     align-items: flex-start;
@@ -178,6 +189,7 @@ body.long-strip .page-nav {
     width: 100%;
 }
 
+/* A page fills the screen height (the width on narrow screens, see below) */
 .page-container img {
     max-width: 100%;
     height: 100vh;
@@ -259,49 +271,54 @@ body.long-strip .longstrip-footer {
 
 .longstrip-chapter-btn {
     flex: 1;
-    padding: 16px 24px;
-    font-size: 15px;
+    padding: 12px 20px;
+    font-size: 14px;
     font-weight: 600;
-    background-color: var(--md-accent);
-    color: white;
-    border: none;
-    border-radius: 6px;
+    background-color: var(--md-surface);
+    color: var(--md-text);
+    border: 1px solid var(--md-border);
+    border-radius: var(--md-radius);
     cursor: pointer;
-    transition: all 0.2s;
+    transition: background-color 0.15s, border-color 0.15s;
     display: none;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
 }
 
 .longstrip-chapter-btn:hover {
-    background-color: #ff8c6b;
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(255, 103, 64, 0.4);
+    background-color: var(--md-surface-hover);
+    border-color: var(--md-border-strong);
 }
 
-.longstrip-chapter-btn:active {
-    transform: translateY(0);
+/* Next chapter is the action people want at the end of a chapter */
+#longstrip-next-chapter {
+    background-color: var(--md-accent);
+    border-color: var(--md-accent);
+    color: #fff;
+}
+
+#longstrip-next-chapter:hover {
+    background-color: var(--md-accent-hover);
 }
 
 .longstrip-chapter-btn.visible {
-    display: block;
+    display: flex;
 }
 
 .longstrip-back-btn {
-    width: 100%;
-    max-width: 600px;
-    padding: 16px 24px;
-    font-size: 15px;
-    font-weight: 600;
-    background-color: var(--md-surface-hover);
-    color: var(--md-text);
-    border: 1px solid var(--md-border);
-    border-radius: 6px;
+    padding: 8px 16px;
+    font-size: 14px;
+    font-weight: 500;
+    background: none;
+    color: var(--md-text-secondary);
+    border: none;
     cursor: pointer;
-    transition: all 0.2s;
 }
 
 .longstrip-back-btn:hover {
-    background-color: var(--md-border);
-    border-color: var(--md-text-secondary);
+    color: var(--md-text);
+    text-decoration: underline;
 }
 
 @media (max-width: 768px) {
@@ -316,11 +333,6 @@ body.long-strip .longstrip-footer {
 
 .nav-zone:hover {
     opacity: 1;
-    background: linear-gradient(to right, rgba(0,0,0,0.3), transparent);
-}
-
-.nav-zone.right:hover {
-    background: linear-gradient(to left, rgba(0,0,0,0.3), transparent);
 }
 
 .nav-zone.left {
@@ -332,9 +344,16 @@ body.long-strip .longstrip-footer {
 }
 
 .nav-zone-icon {
-    font-size: 48px;
-    color: var(--md-text);
-    text-shadow: 0 2px 8px rgba(0,0,0,0.8);
+    display: flex;
+    padding: 10px;
+    border-radius: 50%;
+    background-color: rgba(0, 0, 0, 0.45);
+    color: #fff;
+}
+
+.nav-zone-icon .icon {
+    width: 24px;
+    height: 24px;
 }
 
 /* Loading state */
@@ -353,10 +372,10 @@ body.long-strip .longstrip-footer {
 }
 
 .loading-spinner {
-    width: 48px;
-    height: 48px;
-    border: 4px solid var(--md-border);
-    border-top-color: var(--md-accent);
+    width: 32px;
+    height: 32px;
+    border: 3px solid var(--md-border);
+    border-top-color: var(--md-text-secondary);
     border-radius: 50%;
     animation: spin 0.8s linear infinite;
     margin-bottom: 16px;
@@ -394,7 +413,94 @@ body.long-strip .longstrip-footer {
         display: none;
     }
 
+    .back-btn,
+    .chapter-nav-btn {
+        font-size: 0;
+        gap: 0;
+    }
+
     .nav-zone {
         width: 25%;
     }
+
+    /* portrait screens: fit the page to the width instead of letterboxing it */
+    .page-container img {
+        width: 100%;
+        height: auto;
+    }
+}
+
+/* ---------- Chapter download dialog (same as manga.css) ---------- */
+.warning-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background-color: rgba(0, 0, 0, 0.6);
+    z-index: 3000;
+    justify-content: center;
+    align-items: center;
+    padding: 16px;
+}
+
+.warning-modal.active {
+    display: flex;
+    animation: fadeIn 0.15s ease;
+}
+
+.warning-content {
+    background-color: var(--md-surface);
+    border: 1px solid var(--md-border);
+    border-radius: var(--md-radius);
+    padding: 24px;
+    max-width: 400px;
+    width: 100%;
+    box-shadow: 0 12px 32px var(--md-shadow);
+}
+
+.warning-icon {
+    display: flex;
+    width: 44px;
+    height: 44px;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 16px;
+    border-radius: 50%;
+    background-color: rgba(194, 73, 61, 0.12);
+    color: var(--md-danger);
+}
+
+.warning-icon .icon-lg {
+    width: 22px;
+    height: 22px;
+    stroke-width: 2;
+}
+
+.warning-title {
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--md-text);
+    margin-bottom: 8px;
+}
+
+.warning-text {
+    color: var(--md-text-secondary);
+    margin-bottom: 24px;
+    line-height: 1.5;
+}
+
+.download-progress {
+    width: 100%;
+    height: 8px;
+    margin: 16px 0 8px;
+    border-radius: 999px;
+    background: rgba(127, 127, 127, 0.25);
+    overflow: hidden;
+}
+
+.download-progress-fill {
+    height: 100%;
+    width: 0;
+    border-radius: inherit;
+    background: currentColor;
+    transition: width 0.2s ease;
 }

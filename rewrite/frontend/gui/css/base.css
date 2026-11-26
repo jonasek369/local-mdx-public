@@ -17,37 +17,91 @@
 
 /* ---------- Theme variables ---------- */
 :root {
-    --md-bg: #f5f5f5;
+    --md-bg: #f3f3f1;
     --md-surface: #ffffff;
-    --md-surface-hover: #f9f9f9;
-    --md-border: #e0e0e0;
-    --md-text: #1a1a1a;
-    --md-text-secondary: #666666;
-    --md-accent: #ff6740;
-    --md-accent-hover: #ff7d5c;
-    --md-success: #4caf50;
-    --md-danger: #f44336;
-    --md-shadow: rgba(0, 0, 0, 0.1);
+    --md-surface-hover: #f6f6f4;
+    --md-border: #dfdfdb;
+    --md-border-strong: #c9c9c4;
+    --md-text: #1d1d1b;
+    --md-text-secondary: #67675f;
+    --md-text-muted: #8f8f88;
+    --md-accent: #e8603c;
+    --md-accent-hover: #d5532f;
+    --md-accent-soft: rgba(232, 96, 60, 0.1);
+    --md-success: #3d8a5a;
+    --md-warning: #b7791f;
+    --md-danger: #c2493d;
+    --md-shadow: rgba(0, 0, 0, 0.08);
+
+    --md-radius: 6px;
+    --md-radius-sm: 4px;
+    --md-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 :root[data-theme="dark"] {
-    --md-bg: #1a1a1a;
-    --md-surface: #242424;
-    --md-surface-hover: #2a2a2a;
-    --md-border: #3a3a3a;
-    --md-text: #e8e8e8;
-    --md-text-secondary: #a0a0a0;
-    --md-accent: #ff6740;
-    --md-accent-hover: #ff7d5c;
-    --md-success: #4caf50;
-    --md-danger: #f44336;
-    --md-shadow: rgba(0, 0, 0, 0.3);
+    --md-bg: #171717;
+    --md-surface: #202020;
+    --md-surface-hover: #282828;
+    --md-border: #323232;
+    --md-border-strong: #444444;
+    --md-text: #e6e6e3;
+    --md-text-secondary: #a3a39e;
+    --md-text-muted: #75756f;
+    --md-accent: #ec6a45;
+    --md-accent-hover: #f17d5b;
+    --md-accent-soft: rgba(236, 106, 69, 0.14);
+    --md-success: #5aa577;
+    --md-warning: #c99640;
+    --md-danger: #d4655a;
+    --md-shadow: rgba(0, 0, 0, 0.35);
 }
 
 /* ---------- Body defaults ---------- */
 body {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', sans-serif;
+    font-family: var(--md-font);
+    font-size: 14px;
+    line-height: 1.45;
     background-color: var(--md-bg);
+    color: var(--md-text);
+    -webkit-font-smoothing: antialiased;
+}
+
+a {
+    color: inherit;
+}
+
+button,
+input,
+select {
+    font: inherit;
+}
+
+:focus-visible {
+    outline: 2px solid var(--md-accent);
+    outline-offset: 2px;
+}
+
+::selection {
+    background-color: var(--md-accent-soft);
+}
+
+/* ---------- Icons (icons.svg sprite) ---------- */
+.icon {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vertical-align: -3px;
+}
+
+.icon-lg {
+    width: 32px;
+    height: 32px;
+    stroke-width: 1.5;
 }
 
 /* ---------- Shared animations ---------- */
@@ -60,11 +114,9 @@ body {
 @keyframes fadeIn {
     from {
         opacity: 0;
-        transform: translateY(10px);
     }
     to {
         opacity: 1;
-        transform: translateY(0);
     }
 }
 
@@ -73,16 +125,24 @@ body {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 8px 16px;
+    padding: 7px 14px;
     font-size: 14px;
     font-weight: 500;
+    line-height: 20px;
     text-decoration: none;
+    white-space: nowrap;
     background-color: transparent;
     color: var(--md-text);
     border: 1px solid var(--md-border);
-    border-radius: 4px;
+    border-radius: var(--md-radius-sm);
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.button:hover,
+.button-secondary:hover {
+    background-color: var(--md-surface-hover);
+    border-color: var(--md-border-strong);
 }
 
 .button-secondary {
@@ -91,16 +151,48 @@ body {
     border: 1px solid var(--md-border);
 }
 
-.button-secondary:hover {
-    background-color: var(--md-surface-hover);
-}
-.button:hover {
-    background-color: var(--md-surface-hover);
+.button:disabled {
+    opacity: 0.5;
+    cursor: default;
 }
 
+.button .icon {
+    color: var(--md-text-secondary);
+}
 
-.active {
-    background-color: var(--md-accent);
+.button-primary,
+.button-primary:hover {
     color: #fff;
+}
+
+.button-primary {
+    background-color: var(--md-accent);
     border-color: var(--md-accent);
+}
+
+.button-primary:hover {
+    background-color: var(--md-accent-hover);
+    border-color: var(--md-accent-hover);
+}
+
+.button-primary .icon {
+    color: inherit;
+}
+
+/* Selected state of toggles (view switches, current page in pagination) */
+.active,
+.active:hover {
+    background-color: var(--md-accent-soft);
+    color: var(--md-accent);
+    border-color: var(--md-accent);
+}
+
+.active .icon {
+    color: inherit;
+}
+
+/* ---------- Scrollbars ---------- */
+* {
+    scrollbar-width: thin;
+    scrollbar-color: var(--md-border-strong) transparent;
 }
