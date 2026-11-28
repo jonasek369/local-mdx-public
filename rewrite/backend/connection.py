@@ -1,6 +1,7 @@
 import asyncio
 import json
 import os
+import random
 import threading
 import time
 from collections import deque
@@ -751,17 +752,48 @@ class MangadexConnection:
         self.currently_downloading_chapter = None
         return downloaded
 
-    async def __download_pages(self, urls: List[str]) -> Dict[int, bytes]:
-        async def download_page(page: int, url: str):
-            response = await asyncio.to_thread(self.safe_request, "GET", url, default_parameters=False)
-            if response is None or response.status_code != 200:
-                self.logger.log(error, f"Error downloading page {url}")
-                return None
-            self.currently_downloading_chapter["progress"][0] += 1
-            return page, response.content
+    async def __download_pages(
+            self,
+            urls: List[str],
+            max_retries: int = 3,
+            base_delay: float = 1.0,
+    ) -> Dict[int, bytes]:
+        async def download_page(page: int, url: str) -> Optional[Tuple[int, bytes]]:
+            for attempt in range(max_retries + 1):
+                response = await asyncio.to_thread(
+                    self.safe_request, "GET", url, default_parameters=False
+                )
 
-        results = await asyncio.gather(*(download_page(page, url) for page, url in enumerate(urls, start=1)))
-        return dict(filter(None, results))
+                if response is not None and response.status_code == 200:
+                    self.currently_downloading_chapter["progress"][0] += 1
+                    return page, response.content
+
+                status = response.status_code if response is not None else None
+                retryable = status is None or status in {429, 500, 502, 503, 504}
+
+                if not retryable or attempt == max_retries:
+                    break
+
+                delay = base_delay * (2 ** attempt)
+                delay += random.uniform(0, delay / 2)
+                self.logger.log(
+                    warning,
+                    f"Page {page} failed ({status or 'timeout/no response'}), "
+                    f"retry {attempt + 1}/{max_retries} in {delay:.1f}s: {url}",
+                )
+                await asyncio.sleep(delay)
+
+            self.logger.log(
+                error,
+                f"Error downloading page {page} after {attempt + 1} attempt(s) "
+                f"({status or 'timeout/no response'}): {url}",
+            )
+            return None
+
+        results = await asyncio.gather(
+            *(download_page(page, url) for page, url in enumerate(urls, start=1))
+        )
+        return dict(r for r in results if r is not None)
 
     # ---------- user (requires credentials) ----------
 

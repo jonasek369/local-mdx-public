@@ -9,6 +9,9 @@ __pycache__/
 
 # Database files
 *.db
+*.db-shm
+*.db-wal
+/rewrite/frontend/database
 
 # System files
 .DS_Store
