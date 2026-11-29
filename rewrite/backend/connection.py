@@ -76,7 +76,7 @@ class MangaDownloadJob:
         return f"<MangaDownloadJob(identifier={self.identifier}) at {hex(id(self))}>"
 
     def __del__(self):
-        self.settings.logger.log(debug, f"Deleting job {self.__repr__()}")
+        self.settings.runtime.logger.log(debug, f"Deleting job {self.__repr__()}")
 
     def __eq__(self, other):
         if isinstance(other, MangaDownloadJob):
@@ -356,14 +356,14 @@ class CredentialManager:
         self.__token = {}
 
         if not credentials.is_valid():
-            self.settings.logger.log(warning, "Credentials are not set properly or are not set")
+            self.settings.runtime.logger.log(warning, "Credentials are not set properly or are not set")
             return
 
     def set_credentials(self, credentials: MangadexCredentials):
         if credentials.is_valid():
             self.__credentials = credentials
         else:
-            self.settings.logger.log(error, "Credentials are not valid")
+            self.settings.runtime.logger.log(error, "Credentials are not valid")
 
     def get_header_token(self):
         return {"Authorization": f"{self.token['token_type']} {self.token['access_token']}"}
@@ -371,7 +371,7 @@ class CredentialManager:
     def __refresh_token(self) -> Optional[dict]:
         if not self.__credentials.is_valid():
             return None
-        self.settings.logger.log(info, "refreshing token")
+        self.settings.runtime.logger.log(info, "refreshing token")
         response = requests.post("https://auth.mangadex.org/realms/mangadex/protocol/openid-connect/token", data={
             "grant_type": "refresh_token",
             "refresh_token": self.__token["refresh_token"],
@@ -379,7 +379,7 @@ class CredentialManager:
             "client_secret": self.__credentials.clientSecret,
         })
         if response.status_code != 200:
-            self.settings.logger.log(error, f"Failed to refresh token check if credentials are valid")
+            self.settings.runtime.logger.log(error, f"Failed to refresh token check if credentials are valid")
             return None
         token = response.json()
         token["created"] = time.time()
@@ -397,7 +397,7 @@ class CredentialManager:
             "client_secret": self.__credentials.clientSecret
         })
         if response.status_code != 200:
-            self.settings.logger.log(error, f"Failed to get token check if credentials are valid")
+            self.settings.runtime.logger.log(error, f"Failed to get token check if credentials are valid")
             return None
         token = response.json()
 
@@ -436,7 +436,7 @@ class CredentialManager:
         return None
 
     def __cache_token(self, token: dict):
-        self.settings.logger.log(info, "caching token")
+        self.settings.runtime.logger.log(info, "caching token")
         with open(".token", "w") as file:
             json.dump(token, file)
 

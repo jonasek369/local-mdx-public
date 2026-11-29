@@ -58,7 +58,7 @@ class MangaRepository:
                 self.database.set_chapter_attributes(muuid, chapter_list.data)
         batch = [(page, content, cuuid) for page, content in pages]
         self.database.set_chapter_pages(batch)
-        self.settings.logger.log(debug, f"Saved {len(batch)} pages")
+        self.settings.runtime.logger.log(debug, f"Saved {len(batch)} pages")
 
     def store_downloaded_pages(self, muuid: MangaIdentifier, cuuid: ChapterIdentifier, downloader: MangaDownloader):
         self.__store_pages(muuid, cuuid, enumerate(downloader.finished[muuid][cuuid], start=1))
@@ -183,7 +183,7 @@ class MangaRepository:
 
         database_aggregate = self.database.get_manga_aggragate(muuid, str_params)
         if database_aggregate is None:
-            self.settings.logger.log(warning,
+            self.settings.runtime.logger.log(warning,
                                      "Could not fetch aggregate and there is no local saved. When reading it will "
                                      "result to redirection to the manga instead of next chapter. Connect to internet "
                                      "to resolve.")
@@ -211,7 +211,7 @@ class MangaRepository:
         if current_chapter is None:
             return None, None
 
-        params = {"translatedLanguage[]": self.settings.translatedLanguage}
+        params = {"translatedLanguage[]": self.settings.web_client.translatedLanguage}
         current_chapter_groups = get_relationships(current_chapter.relationships, "scanlation_group")
         if current_chapter_groups is not None:
             params["groups[]"] = [group.id for group in current_chapter_groups]
@@ -225,7 +225,7 @@ class MangaRepository:
         volume = current_chapter.attributes.volume or "none"
         chapter = current_chapter.attributes.chapter
         if volume not in volumes or chapter not in volumes[volume]["chapters"]:
-            self.settings.logger.log(warning, f"Chapter {chapter} in volume {volume} not found in aggregate")
+            self.settings.runtime.logger.log(warning, f"Chapter {chapter} in volume {volume} not found in aggregate")
             return None, None
         current_volume_chapters = volumes[volume]["chapters"]
         current_chapter_index = list(current_volume_chapters.keys()).index(chapter)
@@ -314,13 +314,13 @@ class MangaRepository:
     @perf_test
     def get_updates(self, limit, offset) -> Optional[ChapterList]:
         if not self.is_authenticated():
-            self.settings.logger.log(info, "Credentials are not set")
+            self.settings.runtime.logger.log(info, "Credentials are not set")
             return None
         sync_list = self.connection.get_sync_list()
         if sync_list is None:
-            self.settings.logger.log(warning, "Sync list does not exist yet. Open library to create it")
+            self.settings.runtime.logger.log(warning, "Sync list does not exist yet. Open library to create it")
             return None
         feed = self.connection.get_custom_list_feed(sync_list.id, limit, offset)
         if feed is None:
-            self.settings.logger.log(warning, "Could not get the feed")
+            self.settings.runtime.logger.log(warning, "Could not get the feed")
         return feed
