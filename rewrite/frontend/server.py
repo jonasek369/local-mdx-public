@@ -34,23 +34,23 @@ from rewrite.backend.schemas import COVER_ART_MAX_SIZE, COVER_ART_256_SIZE, COVE
     from_json
 from rewrite.backend.settings import credentials_from_json, save_credentials, save_settings, clear_keyring
 from rewrite.backend.utils import debug, info, error, is_uuid4, critical, settings_to_jsonable_dict, warning, \
-    get_relationships
+    get_relationships, validate_language_code
 
 template_dir = os.path.join(os.getcwd(), 'gui')
 
 server = Flask(__name__, static_folder=template_dir, template_folder=template_dir)
 
 repository = MangaRepository()
-logger = repository.settings.logger
+logger = repository.settings.runtime.logger
 
-if repository.settings.requireAuth:
-    if repository.settings.authPassword is None:
+if repository.settings.server.requireAuth:
+    if repository.settings.server.authPassword is None:
         logger.log(critical, "Auth is enabled but no password set. Aborting!")
         exit(1)
-    if len(repository.settings.authPassword) <= 6:
+    if len(repository.settings.server.authPassword) <= 6:
         logger.log(warning, "Auth is enabled but the password is short. This is not secure!")
 
-    AUTH_HASH = generate_password_hash(repository.settings.authPassword)
+    AUTH_HASH = generate_password_hash(repository.settings.server.authPassword)
 
 server.permanent_session_lifetime = timedelta(hours=12)
 
@@ -86,7 +86,7 @@ def json_body() -> Optional[dict]:
 
 
 def render_page(template: str, **context):
-    return render_template(template, darktheme=repository.settings.darkTheme, **context)
+    return render_template(template, darktheme=repository.settings.web_client.darkTheme, **context)
 
 
 def image_response(content: bytes, filename: str):
@@ -125,7 +125,7 @@ def push_download_job(muuid: str) -> bool:
 
 @server.before_request
 def require_auth():
-    if not repository.settings.requireAuth:
+    if not repository.settings.server.requireAuth:
         return
     if request.path in ("/login", "/login/check"):
         return
@@ -138,14 +138,14 @@ def require_auth():
 
 @server.route("/login")
 def login():
-    if not repository.settings.requireAuth:
+    if not repository.settings.server.requireAuth:
         return api_error("Auth is not enabled")
     return render_page("login.html")
 
 
 @server.route("/login/check", methods=["POST"])
 def login_check():
-    if not repository.settings.requireAuth:
+    if not repository.settings.server.requireAuth:
         return api_error("Auth is not enabled")
 
     data = json_body()
@@ -175,7 +175,7 @@ def landing():
 
 @server.route("/search")
 def advanced_search():
-    return render_page("search.html", content_rating=repository.settings.contentRating)
+    return render_page("search.html", content_rating=repository.settings.web_client.contentRating)
 
 
 @server.route("/library")
@@ -598,37 +598,32 @@ def null_credentials():
 def config_data():
     settings = repository.settings
     if request.method == "GET":
-        return jsonify(settings_to_jsonable_dict(settings)), 200
+        return jsonify(settings_to_jsonable_dict(settings)["web_client"]), 200
 
     request_data = json_body()
     if request_data is None:
         return api_error("Json is invalid")
 
-    old_database_path = settings.databasePath
 
-    settings.cacheTokenToDisk = bool(request_data.get("cacheTokenToDisk", False))
-    settings.logLevel = max(min(7, int(request_data.get("logLevel", 1))), 1)
-    settings.logger.log_level = settings.logLevel
-    settings.fileLogger = bool(request_data.get("fileLogger", False))
-    settings.logger.change_file_logger(settings.fileLogger)
-    settings.darkTheme = bool(request_data.get("darkTheme", True))
-    settings.databasePath = str(request_data.get("databasePath", "."))
+    passed_rating = []
+    passed_lang = []
+
+    for rating in request_data.get("contentRating", []):
+        if rating in {"safe", "suggestive", "erotica", "pornographic"}:
+            passed_rating.append(rating)
+
+    for lang in request_data.get("translatedLanguage", []):
+        if validate_language_code(lang):
+            passed_lang.append(lang)
+
+
+    settings.web_client.contentRating = passed_rating
+    settings.web_client.translatedLanguage = passed_lang
+    settings.web_client.darkTheme = request_data.get("darkTheme", settings.web_client.darkTheme)
 
     save_settings(settings)
 
-    if old_database_path != settings.databasePath:
-        repository.database.change_path(settings.databasePath)
-
     return {"status": "ok", "response": "Settings saved"}, 200
-
-
-@server.route("/config/select-database-folder", methods=["GET", "POST"])
-def select_database_folder():
-    # imported lazily so the server can run on machines without a display / tk
-    from tkinter import filedialog
-
-    directory_path = filedialog.askdirectory(title="Select a folder to store the database in")
-    return {"status": "ok", "path": directory_path or repository.settings.databasePath}, 200
 
 
 # ---------- /api/ routes are mostly reliant on the mangadex api, basically just interfaced and renamed ----------

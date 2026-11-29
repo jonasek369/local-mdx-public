@@ -28,27 +28,30 @@
 	<div class="config-card">
 		<form id="configForm">
 			<div class="form-group">
-				<label class="form-label">Cache Token</label>
-				<span class="form-description">Save authentication token to disk (stored in plaintext on your device with password)</span>
+				<label class="form-label">Content Rating</label>
+				<span class="form-description">Choose which content ratings are shown</span>
 				<div class="checkbox-wrapper">
-					<input type="checkbox" id="cacheToken" name="cacheToken">
-					<label for="cacheToken" class="checkbox-label">Enable token caching</label>
+					<input type="checkbox" id="rating-safe" name="contentRating" value="safe">
+					<label for="rating-safe" class="checkbox-label">Safe</label>
+				</div>
+				<div class="checkbox-wrapper">
+					<input type="checkbox" id="rating-suggestive" name="contentRating" value="suggestive">
+					<label for="rating-suggestive" class="checkbox-label">Suggestive</label>
+				</div>
+				<div class="checkbox-wrapper">
+					<input type="checkbox" id="rating-erotica" name="contentRating" value="erotica">
+					<label for="rating-erotica" class="checkbox-label">Erotica</label>
+				</div>
+				<div class="checkbox-wrapper">
+					<input type="checkbox" id="rating-mature" name="contentRating" value="pornographic">
+					<label for="rating-mature" class="checkbox-label">Mature</label>
 				</div>
 			</div>
 
 			<div class="form-group">
-				<label class="form-label" for="logLevel">Logging Level</label>
-				<span class="form-description">Set the verbosity of application logs (1 = debug, 7 = traceback)</span>
-				<input type="number" id="logLevel" name="logLevel" min="1" max="7" value="2">
-			</div>
-
-			<div class="form-group">
-				<label class="form-label">File Logger</label>
-				<span class="form-description">Write logs to a file on disk</span>
-				<div class="checkbox-wrapper">
-					<input type="checkbox" id="fileLogger" name="fileLogger">
-					<label for="fileLogger" class="checkbox-label">Enable file logging</label>
-				</div>
+				<label class="form-label" for="translatedLanguage">Translated Languages</label>
+				<span class="form-description">Language codes to show chapters in, separated by commas (e.g. en, es-la, fr)</span>
+				<input type="text" id="translatedLanguage" name="translatedLanguage" placeholder="en">
 			</div>
 
 			<div class="form-group">
@@ -59,31 +62,6 @@
 					<label for="darkTheme" class="checkbox-label">Dark theme</label>
 				</div>
 			</div>
-
-            <div class="form-group">
-                <label class="form-label" for="databaseLocation">Database Location</label>
-                <span class="form-description">
-                    Choose the directory where the database file will be stored
-                </span>
-
-                <div class="input-row">
-                    <input
-                        type="text"
-                        id="databaseLocation"
-                        name="databaseLocation"
-                        placeholder="Select a folder..."
-                        readonly
-                    >
-
-                    <button
-                        type="button"
-                        class="button button-secondary"
-                        onclick="browseDatabaseLocation()"
-                    >
-                        <svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='icons.svg') }}#folder"></use></svg>Browse
-                    </button>
-                </div>
-            </div>
 
 			<div class="button-group">
 				<button type="submit" class="button button-primary">Save Changes</button>
@@ -97,24 +75,35 @@
 	const form = document.getElementById("configForm");
 	const submitButton = form.querySelector('button[type="submit"]');
 	const fields = {
-		cacheTokenToDisk: document.getElementById("cacheToken"),
-		logLevel: document.getElementById("logLevel"),
-		fileLogger: document.getElementById("fileLogger"),
+		contentRating: Array.from(form.querySelectorAll('input[name="contentRating"]')),
+		translatedLanguage: document.getElementById("translatedLanguage"),
 		darkTheme: document.getElementById("darkTheme"),
-		databasePath: document.getElementById("databaseLocation"),
 	};
 
-	function fillForm(settings) {
-		fields.cacheTokenToDisk.checked = settings.cacheTokenToDisk === true;
-		fields.logLevel.value = settings.logLevel || 2;
-		fields.fileLogger.checked = settings.fileLogger === true;
-		fields.darkTheme.checked = settings.darkTheme === true;
-		fields.databasePath.value = settings.databasePath;
+	const DEFAULTS = {
+		contentRating: ["safe", "suggestive", "erotica"],
+		translatedLanguage: ["en"],
+		darkTheme: true,
+	};
+
+	function parseLanguages(text) {
+		return [...new Set(
+			text.split(",").map(code => code.trim().toLowerCase()).filter(Boolean)
+		)];
+	}
+
+	function fillForm(webClient) {
+
+		const ratings = Array.isArray(webClient.contentRating) ? webClient.contentRating : DEFAULTS.contentRating;
+		const languages = Array.isArray(webClient.translatedLanguage) ? webClient.translatedLanguage : DEFAULTS.translatedLanguage;
+
+		fields.contentRating.forEach(box => box.checked = ratings.includes(box.value));
+		fields.translatedLanguage.value = languages.join(", ");
+		fields.darkTheme.checked = webClient.darkTheme === true;
 		updateTheme();
 	}
 
-	// Theme variables live in base.css, switching data-theme previews the theme before saving
-	function updateTheme() {
+    function updateTheme() {
 		document.documentElement.dataset.theme = fields.darkTheme.checked ? "dark" : "light";
 	}
 
@@ -130,17 +119,23 @@
 
 	form.addEventListener("submit", async event => {
 		event.preventDefault();
-		const logLevel = Math.min(Math.max(parseInt(fields.logLevel.value) || 1, 1), 7);
-		fields.logLevel.value = logLevel;
+
+		const contentRating = fields.contentRating.filter(box => box.checked).map(box => box.value);
+		if (contentRating.length === 0) {
+			flashButton("Pick at least one rating", "var(--md-danger)");
+			return;
+		}
+
+		let translatedLanguage = parseLanguages(fields.translatedLanguage.value);
+		if (translatedLanguage.length === 0) translatedLanguage = [...DEFAULTS.translatedLanguage];
+		fields.translatedLanguage.value = translatedLanguage.join(", ");
 
 		submitButton.disabled = true;
 		try {
 			await postJson("/config/data", {
-				cacheTokenToDisk: fields.cacheTokenToDisk.checked,
-				logLevel,
-				fileLogger: fields.fileLogger.checked,
-				darkTheme: fields.darkTheme.checked,
-				databasePath: fields.databasePath.value
+                contentRating,
+                translatedLanguage,
+                darkTheme: fields.darkTheme.checked,
 			});
 			flashButton("Saved", "var(--md-success)");
 		} catch (error) {
@@ -151,28 +146,14 @@
 		}
 	});
 
-	// Database location is left as it is, resetting it would leave the current database behind
 	function resetForm() {
-		fields.cacheTokenToDisk.checked = false;
-		fields.logLevel.value = 2;
-		fields.fileLogger.checked = false;
-		fields.darkTheme.checked = true;
-		updateTheme();
+		fillForm(DEFAULTS);
 	}
 
 	fields.darkTheme.addEventListener("change", updateTheme);
 
-	async function browseDatabaseLocation() {
-		try {
-			const result = await requestJson("/config/select-database-folder", {method: "POST"});
-			if (result.path) fields.databasePath.value = result.path;
-		} catch (error) {
-			alert("Could not open folder picker: " + error.message);
-		}
-	}
-
 	requestJson("/config/data")
-		.then(fillForm)
+		.then(settings => fillForm(settings || {}))
 		.catch(error => {
 			console.error("Could not load settings", error);
 			flashButton("Could not load settings", "var(--md-danger)");

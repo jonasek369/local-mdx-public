@@ -184,7 +184,7 @@ class JobsQueue:
     def __init__(self, settings):
         self.queue: Deque[MangaDownloadJob] = deque()
         self.condition = threading.Condition()
-        self.logger = settings.logger
+        self.logger = settings.runtime.logger
 
     def len(self):
         with self.condition:
@@ -236,10 +236,10 @@ class MangaDownloader:
         self.finished = {}
         self.currently_working_on: Optional[dict] = None
 
-        assert settings.onMangaDownloadFinishHandler is not None, "onMangaDownloadFinishHandler cannot be None"
+        assert settings.runtime.onMangaDownloadFinishHandler is not None, "onMangaDownloadFinishHandler cannot be None"
 
-        self.on_finish_callback = settings.onMangaDownloadFinishHandler
-        self.logger = settings.logger
+        self.on_finish_callback = settings.runtime.onMangaDownloadFinishHandler
+        self.logger = settings.runtime.logger
         self.worker_thread = threading.Thread(target=self.__loop)
         self.worker_thread.start()
         self.start()
@@ -388,7 +388,7 @@ class CredentialManager:
     def __get_token(self) -> Optional[dict]:
         if not self.__credentials.is_valid():
             return None
-        self.settings.logger.log(info, "getting token")
+        self.settings.runtime.logger.log(info, "getting token")
         response = requests.post("https://auth.mangadex.org/realms/mangadex/protocol/openid-connect/token", data={
             "grant_type": "password",
             "username": self.__credentials.username,
@@ -447,7 +447,7 @@ class CredentialManager:
 
         if not self.__token:
             self.__token = self.__get_token()
-            if self.settings.cacheTokenToDisk and self.validate_token(self.__token):
+            if self.settings.server.cacheTokenToDisk and self.validate_token(self.__token):
                 self.__cache_token(self.__token)
             return self.__token
 
@@ -460,7 +460,7 @@ class CredentialManager:
             else:
                 self.__token = self.__get_token()
 
-            if self.settings.cacheTokenToDisk and self.validate_token(self.__token):
+            if self.settings.server.cacheTokenToDisk and self.validate_token(self.__token):
                 self.__cache_token(self.__token)
 
         return self.__token
@@ -477,10 +477,10 @@ class MangadexConnection:
         self.exclude_groups = []
 
         # parameters sent with every api call unless the caller sets them itself
-        self.default_params = {"contentRating[]": settings.contentRating}
-        if settings.translatedLanguage:
-            self.default_params["translatedLanguage[]"] = settings.translatedLanguage
-        self.logger = settings.logger
+        self.default_params = {"contentRating[]": settings.web_client.contentRating}
+        if settings.web_client.translatedLanguage:
+            self.default_params["translatedLanguage[]"] = settings.web_client.translatedLanguage
+        self.logger = settings.runtime.logger
         self.credentials_manager = credentials_manager
 
         self.cover_file_name_cache = {}

@@ -403,6 +403,7 @@
     background-color: var(--md-text-muted);
 }
 
+.status-completed .status-dot { background-color: var(--md-status-blue); }
 .status-ongoing .status-dot { background-color: var(--md-success); }
 .status-hiatus .status-dot { background-color: var(--md-warning); }
 .status-cancelled .status-dot { background-color: var(--md-danger); }

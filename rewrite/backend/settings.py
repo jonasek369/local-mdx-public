@@ -6,21 +6,35 @@ from typing import Optional, Callable, List
 from rewrite.backend.utils import Logger, warning, error, settings_to_jsonable_dict
 import keyring
 
-
 @dataclass
-class Settings:
-    onMangaDownloadFinishHandler: Optional[Callable]
+class WebClientSettings:
     contentRating: List[str]
     translatedLanguage: List[str]
+    darkTheme: bool
+
+
+
+@dataclass
+class ServerSettings:
     cacheTokenToDisk: bool
     logLevel: int
     fileLogger: bool
-    logger: Logger
-    darkTheme: bool
     requireAuth: bool
     authPassword: Optional[str]
     databasePath: str
 
+
+@dataclass
+class RuntimeShareSettings:
+    onMangaDownloadFinishHandler: Optional[Callable]
+    logger: Logger
+
+
+@dataclass
+class Settings:
+    web_client: WebClientSettings
+    server: ServerSettings
+    runtime: RuntimeShareSettings
 
 @dataclass
 class MangadexCredentials:
@@ -37,26 +51,60 @@ def load_settings() -> Settings:
     try:
         with open('settings.json', 'r') as f:
             json_settings = json.load(f)
-        return Settings(
+
+        web_client_settings_json = json_settings.get("web_client", {})
+        web_client = WebClientSettings(
+            web_client_settings_json.get('contentRating', ["safe", "suggestive", "erotica"]),
+            web_client_settings_json.get('translatedLanguage', ["en"]),
+            web_client_settings_json.get('darkTheme', True)
+        )
+        server_settings_json = json_settings.get("server", {})
+        server = ServerSettings(
+            server_settings_json.get('cacheTokenToDisk', False),
+            server_settings_json.get('logLevel', 1),
+            server_settings_json.get('fileLogger', False),
+            server_settings_json.get("requireAuth", False),
+            server_settings_json.get("authPassword", None),
+            server_settings_json.get("databasePath", ".")
+        )
+        runtime = RuntimeShareSettings(
             None,
-            json_settings.get('contentRating', ["safe", "suggestive", "erotica"]),
-            json_settings.get('translatedLanguage', ["en"]),  # [] means all languages will be fetched
-            json_settings.get('cacheTokenToDisk', False),
-            json_settings.get('logLevel', 1),
-            json_settings.get('fileLogger', False),
-            Logger(json_settings.get('logLevel', 1), json_settings.get('fileLogger', False)),
-            json_settings.get('darkTheme', True),
-            json_settings.get("requireAuth", False),
-            json_settings.get("authPassword", None),
-            json_settings.get("databasePath", ".")
+            Logger(server.logLevel, server.fileLogger)
+        )
+
+        return Settings(
+            web_client,
+            server,
+            runtime
         )
     except (FileNotFoundError, json.decoder.JSONDecodeError):
         Logger().log(warning, f"Could not find settings.json in {os.getcwd()} using default")
         # return default if we cant find the settings
-        default = Settings(None, ["safe", "suggestive", "erotica"], ["en"], False, 1, False, Logger(1, False), True,
-                           False, None, ".")
+        web_client = WebClientSettings(
+            ["safe", "suggestive", "erotica"],
+            ["en"],
+            True
+        )
+        server = ServerSettings(
+            False,
+            1,
+            False,
+            False,
+            None,
+            "."
+        )
+        runtime = RuntimeShareSettings(
+            None,
+            Logger(server.logLevel, server.fileLogger)
+        )
+
+        default = Settings(
+            web_client,
+            server,
+            runtime
+        )
         save_settings(default)
-        default.logger.log(warning, "Create settings.json with default values")
+        default.runtime.logger.log(warning, "Create settings.json with default values")
         return default
 
 

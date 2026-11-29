@@ -18,9 +18,9 @@ from rewrite.backend.utils import perf_test, info, get_relationships, warning, d
 class MangaRepository:
     def __init__(self):
         self.settings = load_settings()
-        self.settings.onMangaDownloadFinishHandler = self.store_downloaded_pages
+        self.settings.runtime.onMangaDownloadFinishHandler = self.store_downloaded_pages
 
-        self.database = Database(self.settings.databasePath)
+        self.database = Database(self.settings.server.databasePath)
         self.credential_manager = CredentialManager(self.settings, load_credentials())
         self.connection = MangadexConnection(self.settings, self.credential_manager)
         self.downloader = MangaDownloader(self.settings)
@@ -122,7 +122,7 @@ class MangaRepository:
             feed = self.database.get_manga_feed(identifier)
             if feed is not None:
                 return feed
-        feed = self.connection.get_manga_feed(identifier, self.settings.translatedLanguage)
+        feed = self.connection.get_manga_feed(identifier, self.settings.web_client.translatedLanguage)
         if feed is not None:
             self.database.set_manga_feed(identifier, feed)
         return feed

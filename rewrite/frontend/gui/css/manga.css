@@ -458,8 +458,12 @@ a.meta-link:hover {
     padding: 16px;
 }
 
-.warning-modal.active {
+/* Overrides the global .active / .active:hover toggle style from base.css */
+.warning-modal.active,
+.warning-modal.active:hover {
     display: flex;
+    background-color: rgba(0, 0, 0, 0.6);
+    color: inherit;
     animation: fadeIn 0.15s ease;
 }
 

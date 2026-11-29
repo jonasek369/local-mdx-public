@@ -32,6 +32,7 @@
     --md-warning: #b7791f;
     --md-danger: #c2493d;
     --md-shadow: rgba(0, 0, 0, 0.08);
+    --md-status-blue: rgb(0, 201, 245);
 
     --md-radius: 6px;
     --md-radius-sm: 4px;
@@ -54,6 +55,7 @@
     --md-warning: #c99640;
     --md-danger: #d4655a;
     --md-shadow: rgba(0, 0, 0, 0.35);
+    --md-status-blue: rgb(0, 201, 245);
 }
 
 /* ---------- Body defaults ---------- */

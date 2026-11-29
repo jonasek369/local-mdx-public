@@ -1,5 +1,5 @@
 import string
-from dataclasses import fields
+from dataclasses import fields, asdict
 from datetime import datetime
 import os
 import time
@@ -11,6 +11,48 @@ import asyncio
 from concurrent.futures import ThreadPoolExecutor
 
 from rewrite.backend.schemas import Relationship
+
+
+import re
+import pycountry
+
+EXCEPTIONS = {
+    "zh", "zh-hk", "pt-br", "es",
+    "es-la", "ja-ro", "ko-ro", "zh-ro"
+}
+
+ROMANIZED_LANGUAGES = {"ja", "ko", "zh"}
+
+
+def validate_language_code(code: str) -> bool:
+    if not isinstance(code, str):
+        return False
+
+    if code != code.strip() or code != code.lower():
+        return False
+
+    if code in EXCEPTIONS:
+        return True
+
+    if not re.fullmatch(r"[a-z]{2}(?:-[a-z]{2})?", code):
+        return False
+
+    parts = code.split("-")
+    language = parts[0]
+
+    if not pycountry.languages.get(alpha_2=language):
+        return False
+
+    if len(parts) == 1:
+        return True
+
+    suffix = parts[1]
+
+    if suffix == "ro":
+        return language in ROMANIZED_LANGUAGES
+
+    return pycountry.countries.get(alpha_2=suffix.upper()) is not None
+
 
 
 def perf_test(func):
@@ -70,7 +112,7 @@ def get_correct_language(
         from_alt: Union[Dict, List[Dict]] | None,
         settings
 ) -> str | None:
-    desired_langs: List[str] = settings.translatedLanguage
+    desired_langs: List[str] = settings.web_client.translatedLanguage
     if from_alt is None:
         available_languages = normalize_language_input(from_languages)
     else:
@@ -231,13 +273,12 @@ def input_as_bool(inp: str) -> bool:
     return False
 
 
-EXCLUDED_SETTINGS_FIELDS = {"logger", "onMangaDownloadFinishHandler"}
 
 
 def settings_to_jsonable_dict(obj):
     result = {}
     for f in fields(obj):
         value = getattr(obj, f.name)
-        if f.name not in EXCLUDED_SETTINGS_FIELDS:
-            result[f.name] = value
+        if f.name != "runtime":
+            result[f.name] = asdict(value)
     return result
