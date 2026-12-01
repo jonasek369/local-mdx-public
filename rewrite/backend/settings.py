@@ -47,9 +47,9 @@ class MangadexCredentials:
         return all([self.username, self.password, self.clientId, self.clientSecret])
 
 
-def load_settings() -> Settings:
+def load_settings(path = "settings.json") -> Settings:
     try:
-        with open('settings.json', 'r') as f:
+        with open(path, 'r') as f:
             json_settings = json.load(f)
 
         web_client_settings_json = json_settings.get("web_client", {})
@@ -78,7 +78,7 @@ def load_settings() -> Settings:
             runtime
         )
     except (FileNotFoundError, json.decoder.JSONDecodeError):
-        Logger().log(warning, f"Could not find settings.json in {os.getcwd()} using default")
+        Logger().log(warning, f"Could not find settings.json in {os.path.join(os.getcwd(), path)} using default")
         # return default if we cant find the settings
         web_client = WebClientSettings(
             ["safe", "suggestive", "erotica"],

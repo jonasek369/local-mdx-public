@@ -23,7 +23,7 @@ class MangaDownloadJobInDatabase:
     records: Dict  # {"cuuid": 12, ...}
 
 
-DATA_DIR = "database"
+DATA_DIR = "../backend/database"
 DB_FILENAME = "database.db"
 
 

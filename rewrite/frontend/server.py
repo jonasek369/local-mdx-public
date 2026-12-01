@@ -16,6 +16,7 @@ except Exception as e:
     print("Could not set dir to 'server.py' parent folder")
     exit(1)
 
+import magic
 import asyncio
 import base64
 import json
@@ -30,12 +31,10 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from rewrite.backend.connection import MangaDownloadJob
 from rewrite.backend.repository import MangaRepository
-from rewrite.backend.schemas import COVER_ART_MAX_SIZE, COVER_ART_256_SIZE, COVER_ART_512_SIZE, MangaAttributes, \
-    from_json
+from rewrite.backend.schemas import COVER_ART_MAX_SIZE, COVER_ART_256_SIZE, COVER_ART_512_SIZE, MangaAttributes
 from rewrite.backend.settings import credentials_from_json, save_credentials, save_settings, clear_keyring
 from rewrite.backend.utils import debug, info, error, is_uuid4, critical, settings_to_jsonable_dict, warning, \
     get_relationships, validate_language_code
-
 
 server = Flask(__name__, static_folder=os.path.join(os.getcwd(), 'static'), template_folder=os.path.join(os.getcwd(), 'templates'))
 
@@ -90,7 +89,7 @@ def render_page(template: str, **context):
 
 def image_response(content: bytes, filename: str):
     response = make_response(content)
-    response.headers.set("Content-Type", "image/png")
+    response.headers.set("Content-Type", magic.from_buffer(content, mime=True))
     response.headers.set("Content-Disposition", "inline", filename=filename)
     return response
 
