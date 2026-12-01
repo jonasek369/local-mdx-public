@@ -13,6 +13,7 @@ from typing import Dict, Iterator, List, Optional, Tuple
 from rewrite.backend.schemas import MangaIdentifier, ChapterIdentifier, ChapterAttributes, Chapter, Manga, \
     MangaAttributes, LatestChapter, COVER_ART_MAX_SIZE, COVER_ART_256_SIZE, COVER_ART_512_SIZE, from_json, \
     from_database_row, ChapterList
+from rewrite.backend.utils import image_extension_from_bytes
 
 
 @dataclass
@@ -174,17 +175,6 @@ def _safe(name) -> str:
     return name
 
 
-def _image_extension(data: bytes) -> str:
-    if data[:3] == b"\xff\xd8\xff":
-        return ".jpg"
-    if data[:8] == b"\x89PNG\r\n\x1a\n":
-        return ".png"
-    if data[:6] in (b"GIF87a", b"GIF89a"):
-        return ".gif"
-    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
-        return ".webp"
-    return ".bin"
-
 
 def _write_file_atomic(directory: str, stem: str, data: bytes) -> str:
     """Writes data to directory/<stem>.<ext> and returns the file name.
@@ -193,7 +183,7 @@ def _write_file_atomic(directory: str, stem: str, data: bytes) -> str:
     sees a half-written image, even if the program crashes mid-write.
     """
     os.makedirs(directory, exist_ok=True)
-    file_name = stem + _image_extension(data)
+    file_name = stem + image_extension_from_bytes(data)
     fd, tmp_path = tempfile.mkstemp(dir=directory, prefix=f".{stem}.", suffix=".tmp")
     try:
         with os.fdopen(fd, "wb") as f:

@@ -282,3 +282,16 @@ def settings_to_jsonable_dict(obj):
         if f.name != "runtime":
             result[f.name] = asdict(value)
     return result
+
+def image_extension_from_bytes(data: bytes) -> str:
+    if data[:3] == b"\xff\xd8\xff":
+        return ".jpg"
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return ".png"
+    if data[:6] in (b"GIF87a", b"GIF89a"):
+        return ".gif"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return ".webp"
+    return ".bin"
+
+

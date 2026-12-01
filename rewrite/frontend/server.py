@@ -36,9 +36,8 @@ from rewrite.backend.settings import credentials_from_json, save_credentials, sa
 from rewrite.backend.utils import debug, info, error, is_uuid4, critical, settings_to_jsonable_dict, warning, \
     get_relationships, validate_language_code
 
-template_dir = os.path.join(os.getcwd(), 'gui')
 
-server = Flask(__name__, static_folder=template_dir, template_folder=template_dir)
+server = Flask(__name__, static_folder=os.path.join(os.getcwd(), 'static'), template_folder=os.path.join(os.getcwd(), 'templates'))
 
 repository = MangaRepository()
 logger = repository.settings.runtime.logger
