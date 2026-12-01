@@ -104,7 +104,7 @@ def db_optimize_images(max_workers=None):
         covers = cursor.fetchall()
 
         cursor.execute(
-            "SELECT cuuid, page_number, file_name, size FROM page_files"
+            "SELECT cuuid, page_number, file_name FROM page_files"
         )
         pages = cursor.fetchall()
 
@@ -119,7 +119,7 @@ def db_optimize_images(max_workers=None):
                 cover_path
             ))
 
-        for cuuid, page_number, file_name, size in pages:
+        for cuuid, page_number, file_name in pages:
             jobs.append((
                 "page",
                 cuuid,
@@ -185,7 +185,8 @@ def db_optimize_images(max_workers=None):
                             """
                             UPDATE page_files
                             SET file_name = ?
-                            WHERE cuuid = ? AND page_number = ?
+                            WHERE cuuid = ?
+                              AND page_number = ?
                             """,
                             (
                                 result["new_name"],

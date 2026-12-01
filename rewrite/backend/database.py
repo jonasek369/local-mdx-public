@@ -85,7 +85,6 @@ _SCHEMA = [
         cuuid CHAR(36) NOT NULL,
         page_number INTEGER NOT NULL,
         file_name TEXT NOT NULL,
-        size INTEGER NOT NULL,
         PRIMARY KEY (cuuid, page_number),
         FOREIGN KEY (cuuid) REFERENCES chapter_attributes (cuuid)
     ) WITHOUT ROWID
@@ -565,12 +564,12 @@ class Database:
         rows = []
         for page, content, cuuid in batch:
             file_name = _write_file_atomic(self._chapter_dir(cuuid), f"{int(page):04d}", content)
-            rows.append((cuuid, page, file_name, len(content)))
+            rows.append((cuuid, page, file_name))
         with self._write() as conn:
             conn.executemany(
-                "INSERT INTO page_files (cuuid, page_number, file_name, size) VALUES (?, ?, ?, ?) "
+                "INSERT INTO page_files (cuuid, page_number, file_name) VALUES (?, ?, ?) "
                 "ON CONFLICT (cuuid, page_number) DO UPDATE "
-                "SET file_name = excluded.file_name, size = excluded.size",
+                "SET file_name = excluded.file_name",
                 rows)
 
 
