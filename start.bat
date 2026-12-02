@@ -10,4 +10,4 @@ IF NOT EXIST "%VENV_DIR%\Scripts\python.exe" (
 
 "%VENV_DIR%\Scripts\python.exe" -m pip install -r requirements.txt
 
-"%VENV_DIR%\Scripts\python.exe" -m rewrite.frontend.server
+"%VENV_DIR%\Scripts\python.exe" -m rewrite.server

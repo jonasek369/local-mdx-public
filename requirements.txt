@@ -7,3 +7,5 @@ keyring==25.7.0
 pycountry
 werkzeug
 python-magic
+pillow
+windows-curses; sys_platform == "win32"

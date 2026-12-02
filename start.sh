@@ -15,4 +15,4 @@ fi
 "$VENV_DIR/bin/python" -m pip install -r requirements.txt
 
 # Run your server using venv python
-"$VENV_DIR/bin/python" -m rewrite.frontend.server
+"$VENV_DIR/bin/python" -m rewrite.server

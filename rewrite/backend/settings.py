@@ -78,7 +78,7 @@ def load_settings(path = "settings.json") -> Settings:
             runtime
         )
     except (FileNotFoundError, json.decoder.JSONDecodeError):
-        Logger().log(warning, f"Could not find settings.json in {os.path.join(os.getcwd(), path)} using default")
+        Logger().log(warning, f"Could not find settings.json in {path} using default")
         # return default if we cant find the settings
         web_client = WebClientSettings(
             ["safe", "suggestive", "erotica"],

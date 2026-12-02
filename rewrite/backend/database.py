@@ -10,6 +10,9 @@ from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from typing import Dict, Iterator, List, Optional, Tuple
 
+import magic
+import mimetypes
+
 from rewrite.backend.schemas import MangaIdentifier, ChapterIdentifier, ChapterAttributes, Chapter, Manga, \
     MangaAttributes, LatestChapter, COVER_ART_MAX_SIZE, COVER_ART_256_SIZE, COVER_ART_512_SIZE, from_json, \
     from_database_row, ChapterList
@@ -23,7 +26,7 @@ class MangaDownloadJobInDatabase:
     records: Dict  # {"cuuid": 12, ...}
 
 
-DATA_DIR = "../backend/database"
+DATA_DIR = "./backend/database"
 DB_FILENAME = "database.db"
 
 
@@ -182,7 +185,12 @@ def _write_file_atomic(directory: str, stem: str, data: bytes) -> str:
     sees a half-written image, even if the program crashes mid-write.
     """
     os.makedirs(directory, exist_ok=True)
-    file_name = stem + image_extension_from_bytes(data)
+
+    extension = mimetypes.guess_extension(magic.from_buffer(data, mime=True))
+    if not extension:
+        extension = image_extension_from_bytes(data)
+
+    file_name = stem + extension
     fd, tmp_path = tempfile.mkstemp(dir=directory, prefix=f".{stem}.", suffix=".tmp")
     try:
         with os.fdopen(fd, "wb") as f:

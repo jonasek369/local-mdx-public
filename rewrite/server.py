@@ -4,14 +4,15 @@ try:
     from pathlib import Path
 
     # The `rewrite` package must stay importable after the chdir below. The debug reloader restarts the server
-    # with `python -m rewrite.frontend.server` from the new working directory, so it inherits this PYTHONPATH
-    project_root = str(Path(__file__).resolve().parents[2])
+    # with `python -m rewrite.server` from the new working directory, so it inherits this PYTHONPATH
+    project_root = str(Path(__file__).resolve().parents[1])
     if project_root not in sys.path:
         sys.path.insert(0, project_root)
     os.environ["PYTHONPATH"] = os.pathsep.join(filter(None, [project_root, os.environ.get("PYTHONPATH")]))
 
-    # Ensure all files (database, settings, etc.) are created in the folder containing server.py
-    os.chdir(Path(__file__).parent)
+    # Ensure all files (settings, logs, etc.) are created in the folder containing server.py,
+    # the database itself lives in ./backend/database (see backend/database.py DATA_DIR)
+    os.chdir(Path(__file__).resolve().parent)
 except Exception as e:
     print("Could not set dir to 'server.py' parent folder")
     exit(1)
@@ -36,7 +37,7 @@ from rewrite.backend.settings import credentials_from_json, save_credentials, sa
 from rewrite.backend.utils import debug, info, error, is_uuid4, critical, settings_to_jsonable_dict, warning, \
     get_relationships, validate_language_code
 
-server = Flask(__name__, static_folder=os.path.join(os.getcwd(), 'static'), template_folder=os.path.join(os.getcwd(), 'templates'))
+server = Flask(__name__, static_folder="frontend/static", template_folder="frontend/templates")
 
 repository = MangaRepository()
 logger = repository.settings.runtime.logger

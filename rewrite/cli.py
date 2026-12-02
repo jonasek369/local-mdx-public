@@ -1,5 +1,5 @@
 def run_server() -> bool:
-    from rewrite.frontend.server import server
+    from rewrite.server import server
     from waitress import serve
 
     print("Starting LMDX server at http://localhost:5000")
@@ -42,9 +42,10 @@ def db_optimize_images(max_workers=None):
     from tqdm import tqdm
     from concurrent.futures import ThreadPoolExecutor, as_completed
 
-    db_path = "./rewrite/backend/database/database.db"
-    cover_path = "./rewrite/backend/database/covers"
-    pages_path = "./rewrite/backend/database/pages"
+    data_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "backend", "database")
+    db_path = os.path.join(data_dir, "database.db")
+    cover_path = os.path.join(data_dir, "covers")
+    pages_path = os.path.join(data_dir, "pages")
 
     if max_workers is None:
         max_workers = min(8, os.cpu_count() or 4)
@@ -280,6 +281,11 @@ def parse_input(data: str) -> bool:
     elif cmds == ["run"]:
         return run_server()
 
+    elif cmds == ["termidex"]:
+        from rewrite.termidex import main as termidex_main
+        termidex_main([])
+        return False
+
     elif cmds in (["exit"], ["quit"]):
         print("Exiting LMDX CLI...")
         return True
@@ -289,6 +295,7 @@ def parse_input(data: str) -> bool:
 Available commands:
   database images optimize
   run
+  termidex      terminal client (also: python -m rewrite.termidex)
   help
   exit
         """)

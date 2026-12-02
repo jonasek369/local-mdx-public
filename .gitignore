@@ -20,10 +20,10 @@ __pycache__/
 .env
 
 # Logs
-/rewrite/frontend/logs
+/rewrite/logs
 
 # For updates
-/rewrite/frontend/mangadex_account.json
+/rewrite/mangadex_account.json
 *.token
 .token
 
