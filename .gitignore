@@ -29,3 +29,5 @@ __pycache__/
 
 # venv
 /venv/
+# termidex reading progress and reader settings
+/rewrite/termidex.json

@@ -362,8 +362,19 @@ class CredentialManager:
     def set_credentials(self, credentials: MangadexCredentials):
         if credentials.is_valid():
             self.__credentials = credentials
+            # the token of the previous credentials would keep the old account signed in
+            self.__forget_token()
         else:
             self.settings.runtime.logger.log(error, "Credentials are not valid")
+
+    def clear_credentials(self):
+        self.__credentials = MangadexCredentials(None, None, None, None)
+        self.__forget_token()
+
+    def __forget_token(self):
+        self.__token = {}
+        if os.path.isfile(".token"):
+            os.remove(".token")
 
     def get_header_token(self):
         return {"Authorization": f"{self.token['token_type']} {self.token['access_token']}"}
@@ -476,10 +487,8 @@ class MangadexConnection:
         self.session = requests.Session()
         self.exclude_groups = []
 
-        # parameters sent with every api call unless the caller sets them itself
-        self.default_params = {"contentRating[]": settings.web_client.contentRating}
-        if settings.web_client.translatedLanguage:
-            self.default_params["translatedLanguage[]"] = settings.web_client.translatedLanguage
+        self.default_params = {}
+        self.apply_settings(settings)
         self.logger = settings.runtime.logger
         self.credentials_manager = credentials_manager
 
@@ -489,6 +498,16 @@ class MangadexConnection:
         self.tags_cache = None
 
         self.currently_downloading_chapter = None
+
+    def apply_settings(self, settings: Settings):
+        """Parameters sent with every api call unless the caller sets them itself. Call again after the
+        content rating or the languages changed, caches with results of the old settings are dropped"""
+        default_params = {"contentRating[]": settings.web_client.contentRating}
+        if settings.web_client.translatedLanguage:
+            default_params["translatedLanguage[]"] = settings.web_client.translatedLanguage
+        if self.default_params and default_params != self.default_params:
+            self.clear_caches()
+        self.default_params = default_params
 
     def clear_caches(self):
         self.cover_file_name_cache.clear()
@@ -799,7 +818,8 @@ class MangadexConnection:
 
     def get_custom_list_feed(self, custom_list_id, limit, offset) -> Optional[ChapterList]:
         return self.get_schema(ChapterList, f"/list/{custom_list_id}/feed",
-                               {"limit": limit, "offset": offset, "order[updatedAt]": "desc"},
+                               {"limit": limit, "offset": offset, "order[updatedAt]": "desc",
+                                "includes[]": ["scanlation_group", "manga"]},
                                headers=self.credentials_manager.get_header_token())
 
     def get_user_custom_lists(self) -> Optional[CustomListResponse]:
